@@ -1,92 +1,63 @@
-# 🧴 DermaAI: Cilt Bakımı Satış, Kâr ve Ürün Tavsiye Analitiği
+# 🧴 DermaAI: Trendyol Cilt Bakımı Pazar Analitiği
 
-Cilt bakımı ürünü satan e-ticaret mağazaları ve dermokozmetik satıcıları için Streamlit ile hazırlanmış bir analitik paneli. Ürün kataloğunuzu ve sipariş verinizi yüklüyorsunuz. Panel kâr ve stok durumunu, müşteri segmentlerini ve **"bu ürünü alanlar şunu da aldı"** önerilerini (Apriori) çıkarıyor.
+Trendyol'daki cilt bakımı ürünlerinin gerçek fiyat, puan, talep ve kampanya verisini toplayan, işleyen ve analiz eden bir Streamlit uygulaması. Kapsam yalnız yüz değil: **yüz, göz çevresi, dudak, güneş koruma, vücut, el ve ayak, banyo ve duş, bakım yağları ve bakım setleri**.
 
-## İki sayfa
+## Mimari: dört ayrı katman
 
-1. **Gerçek müşteri verisi (ana sayfa, `app.py`):** Kaggle'daki [Sephora Products and Skincare Reviews](https://www.kaggle.com/datasets/nadyinky/sephora-products-and-skincare-reviews) veri setindeki gerçek cilt bakımı yorumlarını kullanır. Cilt tipine göre memnuniyet ve cilt tepkisi oranlarını, müşteri segmentlerini ve aynı müşterilerin tercih ettiği ürünlerden çıkan Apriori önerilerini gösterir.
-2. **Kendi verinle analiz (`pages/2_Kendi_Verinle_Analiz.py`):** Mağazanın kendi ürün ve sipariş dosyalarıyla kâr, stok ve sepet analizi yapar.
-
-### Gerçek veriyi hazırlama
-
-```bash
-# Kaggle'dan indirilen klasörde product_info.csv ve reviews_*.csv olmalı
-python sephora_hazirla.py ~/Downloads/sephora
+```
+trendyol_cilt/
+  kategoriler.py     Taranan Trendyol kategorileri ve bölge eşlemesi
+  veri_toplama.py    1) VERİ ÇEKME: kategori sayfalarından ürün JSON'u → veri/ham/*.jsonl
+  veri_isleme.py     2) VERİ İŞLEME: temizlik, içerik/hacim/bölge çıkarımı → veri/islenmis/*.csv
+  analiz.py          3) ANALİZ: kategori özeti, fırsat skoru, Apriori, K-Means, regresyon, fiyat takibi
+  gorsellestirme.py  4) GÖRSELLEŞTİRME: Plotly grafikleri
+  arayuz.py          Streamlit sayfalarının ortak parçaları
+app.py                       Ana sayfa: pazara genel bakış
+pages/1_Kategori_Analizi.py  Bölge ve alt kategori bazında derin analiz
+pages/2_Analiz.py            Fırsat haritası, segmentler, regresyon, Apriori, fiyat takibi
+pages/3_Veri_Toplama.py      Scraper açıklaması, ham taramalar, tarama başlatma
 ```
 
-Betik, yorum metinlerini saklamadan özet dosyaları `veri/sephora/` klasörüne yazar. Bu dosyalar repoya eklenip Streamlit Cloud'da kullanılabilir.
+## Veri nasıl çekiliyor?
 
-> **Kendi verinle analiz sayfasındaki demo modu:** Dosya yüklenmezse uygulama örnek verilerle açılır. Örnek ürün tablosundaki marka adları gerçektir. Satış, maliyet, kâr, sipariş ve müşteri rakamları ise **sentetiktir**: markaların gerçek verisini yansıtmaz.
+1. Her kategori sayfası `https://www.trendyol.com/<kategori>-x-c<ID>?sst=BEST_SELLER&pi=<sayfa>` adresinden istenir. En çok satan sıralaması reklamsızdır; ürünün listedeki yeri **satış sırası** olarak kullanılır.
+2. Trendyol sayfayı sunucuda oluşturur ve HTML'e `window["__single-search-result__PROPS"]` adlı bir JSON gömer. `veri_toplama.props_ayikla()` bu JSON'u parantez eşleştirerek çıkarır. Tarayıcı ya da JavaScript gerekmez.
+3. Her ürün için şu bilgiler alınır: ad, marka, alt kategori, güncel ve liste fiyatı, ortalama puan, değerlendirme sayısı, favori sayısı, "X+ sipariş" sinyali, cilt tipi, kullanım amacı, ek özellikler (vegan, parfümsüz…), kampanyalar, resmi satıcı ve kargo bilgisi.
+4. Ham veri `veri/ham/<zaman>.jsonl` dosyasına değiştirilmeden yazılır. Her yeni tarama ayrı bir dosyadır, böylece fiyat ve sıra geçmişi birikir.
 
-## Ne işe yarar?
+Kurallar: Yalnız robots.txt'nin izin verdiği kategori sayfaları taranır; arama (`/sr`) ve yorum sayfalarına gidilmez. İstekler arasında 2-4 saniye beklenir. Kişisel veri toplanmaz.
 
-| Modül | Sağladığı fayda |
-|---|---|
-| 📋 Veri ve ön eleme | Ürün CSV'sini doğrular. Birim maliyet, brüt kâr ve stoğun kaç günde biteceğini hesaplar. Eksik değerleri medyanla doldurur, uç değerleri IQR yöntemiyle sınırlar. |
-| 🎯 Cilt ihtiyaçları | Harcamayı ve memnuniyeti ihtiyaca göre (akne, leke, nem vb.) ayırır. Cilt tipi ile ihtiyacı çapraz tabloda gösterir. |
-| 💰 Kâr ve satış | Ürün bazında ciro ve brüt kâr, kâr marjı haritası. Fiyat esnekliği ve pazaryeri komisyonu ayarlanabilen indirim simülatörü. |
-| 🧴 Segmentasyon | Müşterileri K-Means ile 4 gruba ayırır: yüksek harcayanlar, düzenli alanlar, çok inceleyip az alanlar, kayıp riski olanlar. |
-| 📈 Regresyon | Sitede geçirilen süre ile harcama arasındaki ilişkiyi r, R² ve regresyon doğrusuyla gösterir. |
-| 🧪 **Apriori öneri motoru** | Sipariş verisinden kuralları **gerçekten hesaplar**, eşikler ayarlanabilir. Sepete eklenen ürün için en güçlü 3 tamamlayıcıyı önerir. Ayrıca 1.165 içerik (INCI) birliktelik kuralını gösterir. |
-| 💡 Rutin ve kampanya | Cilt tipine göre örnek sabah/akşam rutini (uyarılarıyla birlikte). Random Forest ile kampanya harcaması tahmini; modelin test R² değeri de gösterilir. |
-| 💬 Yorumlar ve stok | Türkçe yorumları puanlar, kızarıklık, yanma ve kaşıntı gibi **cilt tepkisi bildirimlerini** işaretler. Stoğu kritik seviyedeki ürünleri listeler. |
-| 🟠 Pazaryeri fiyatı | Trendyol'a bağlanmayı dener. Site erişimi engellerse bunu açıkça yazar ve referans fiyatları gösterir. **Sahte canlı veri üretmez.** |
+> Trendyol satış adedi yayımlamaz. Talep; değerlendirme sayısı, favori sayısı, sipariş sinyali ve satış sırasıyla ölçülür.
 
-## Kendi verinizle kullanım
-
-Sol menüden iki CSV yükleyebilirsiniz.
-
-**1. Ürün kataloğu.** Şablonu uygulamadaki "Ürün şablonunu indir" düğmesinden alabilir ya da `veri/demo_urunler.csv` dosyasını kullanabilirsiniz.
-
-| Kolon | Zorunlu | Açıklama |
-|---|---|---|
-| `Urun_Kodu`, `Marka`, `Urun_Adi` | ✔ | |
-| `Alt_Kategori`, `Temel_Ihtiyac` | ✔ | ör. "Yüz Serumu", "Leke Karşıtı & Aydınlatma" |
-| `Fiyat_TL`, `Maliyet_Orani` | ✔ | Maliyet oranı 0,55 ya da 55 biçiminde girilebilir |
-| `Stok`, `Aylik_Satis_Adedi` | ✔ | |
-| `Ana_Icerik`, `Hedef_Cilt_Tipi`, `Puan`, `Yorum_Sayisi` | – | |
-
-**2. Sipariş satırları.** Her satır, bir siparişteki bir ürünü gösterir.
-
-```csv
-Siparis_ID,Urun
-S-1001,Niacinamide %5 Serum
-S-1001,SPF 50+ Güneş Kremi
-S-1002,Retinol Serum
-```
-
-## Kurulum
+## Çalıştırma
 
 ```bash
-git clone https://github.com/Olgunbaba1235/cilt-bakim-apriori.git
-cd cilt-bakim-apriori
 pip install -r requirements.txt
+
+python -m trendyol_cilt.veri_toplama --sayfa 5   # 8 kategori × 5 sayfa ≈ 1.440 ürün
+python -m trendyol_cilt.veri_isleme              # ham → işlenmiş
 streamlit run app.py
 ```
 
-Streamlit Community Cloud'a yüklerken ana dosya olarak `app.py` seçilmelidir.
+Repoda 4 Aralık 2026'da yapılmış bir tarama hazır olarak bulunur (8 kategori × 3 sayfa, 864 ürün). Uygulama ilk açılışta bu veriyle çalışır.
 
-## Proje yapısı
+**Canlı tutmak için:** Toplayıcıyı her gün çalıştırın (Windows Görev Zamanlayıcı ya da cron) ve `veri/` klasörünü repoya gönderin. Streamlit Cloud'daki uygulama yeni veriyi otomatik okur. Trendyol bazı bulut sunucu IP'lerini engelleyebilir; bu yüzden toplayıcıyı kendi bilgisayarınızda çalıştırmak en güvenilir yoldur.
 
-```
-app.py                     Ana sayfa: gerçek müşteri verisi (Sephora)
-pages/2_Kendi_Verinle_Analiz.py  Mağazanın kendi verisiyle analiz
-sephora_hazirla.py         Kaggle ham verisini özet dosyalara çevirir
-analiz.py                  Apriori, içerik kuralı temizliği, demo sipariş üretimi, yorum skoru (arayüzden bağımsız)
-cilt_bakim_kurallari.csv   Ürün içerik listelerinden çıkarılmış INCI birliktelik kuralları
-veri/demo_urunler.csv      Demo ürün kataloğu ve yükleme şablonu
-```
+## Analizler
 
-## Sınırlamalar
-
-- Brüt kâra kargo, iade ve reklam giderleri dahil değildir.
-- Fiyat esnekliği bir varsayımdır. En doğru değer, kendi kampanya geçmişinizden çıkarılır.
-- Müşteri modülleri (segment, regresyon, kampanya tahmini) şimdilik demo müşteri verisiyle çalışır.
-- Rutin önerileri genel bilgi niteliğindedir ve tıbbi tavsiye yerine geçmez.
-- Bir siteyi taramadan önce sitenin kullanım koşullarını kontrol edin.
+| Analiz | Soru |
+|---|---|
+| Kategori özeti ve HHI | Hangi kategoride kaç marka var, pazar ne kadar yoğun, lider markanın payı ne? |
+| Fırsat skoru | Talebi yüksek, memnuniyeti düşük ya da rekabeti az alt kategoriler hangileri? |
+| İçerik yaygınlığı | Niacinamide, retinol, SPF, üre… hangi bölgede ne sıklıkta, hangi fiyat ve puanla? |
+| Apriori | Hangi içerik ve iddialar birlikte sunuluyor? (ör. peptit → hyalüronik asit) |
+| K-Means | Ürünler fiyat, puan ve talebe göre hangi segmentlere ayrılıyor? |
+| Regresyon | Değerlendirme sayısıyla fiyat, puan, kampanya ve resmi satıcı arasındaki ilişki |
+| Fiyat takibi | İki tarama arasında fiyatı düşen ve sırada yükselen ürünler |
 
 ## Ekip
 
 Olgun Dağdelen (proje lideri) · Ahmet Emek · İbrahim Taştekin · Emir Kıdrez
-Danışman: Öğr. Gör. Ümit Bulut
-İletişim: olgundagdelen46@gmail.com
+Danışman: Öğr. Gör. Ümit Bulut · İletişim: olgundagdelen46@gmail.com
+
+`arsiv/` klasöründe projenin önceki sürümüne ait içerik birliktelik kuralları (INCI) saklanmaktadır; uygulama bu dosyayı kullanmaz.
