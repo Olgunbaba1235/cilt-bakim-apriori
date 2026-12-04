@@ -1,842 +1,740 @@
-import streamlit as st
-import pandas as pd
+import datetime
+from pathlib import Path
+
 import numpy as np
-import requests
-from bs4 import BeautifulSoup
+import pandas as pd
 import plotly.express as px
 import plotly.graph_objects as go
+import requests
+import streamlit as st
+from bs4 import BeautifulSoup
 from sklearn.cluster import KMeans
 from sklearn.ensemble import RandomForestRegressor
 from sklearn.linear_model import LinearRegression
-from sklearn.preprocessing import StandardScaler
 from sklearn.metrics import r2_score
-import os
-import datetime
+from sklearn.model_selection import train_test_split
+from sklearn.preprocessing import StandardScaler
+
+import analiz
+
+KOK = Path(__file__).parent
+DEMO_URUN_CSV = KOK / "veri" / "demo_urunler.csv"
+ICERIK_KURAL_CSV = KOK / "cilt_bakim_kurallari.csv"
+
+# İletişim bilgileri tek yerde: değiştirmek ya da gizlemek için burayı düzenleyin
+ILETISIM = {
+    "lider": "Olgun Dağdelen",
+    "eposta": "olgundagdelen46@gmail.com",
+    "telefon": "+90 543 932 23 72",
+    "whatsapp": "905439322372",
+    "danisman": "Öğr. Gör. Ümit Bulut",
+    "ekip": ["Olgun Dağdelen", "Ahmet Emek", "İbrahim Taştekin", "Emir Kıdrez"],
+}
 
 st.set_page_config(
-    page_title="DermaAI | Cilt Bakımı İhtiyaç, Kâr & Apriori Sistemi",
+    page_title="DermaAI | Cilt Bakımı Satış, Kâr & Apriori Analitiği",
     page_icon="🧴",
     layout="wide",
-    initial_sidebar_state="expanded"
+    initial_sidebar_state="expanded",
 )
 
 # ==============================================================================
-# TEMİZ, ANLAŞILIR VE FERAH DERMOKOZMETİK TASARIM (CLEAN UI v8.3)
+# TASARIM
 # ==============================================================================
 st.markdown("""
 <style>
     @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
-
-    html, body, [class*="css"] {
-        font-family: 'Inter', sans-serif !important;
-    }
+    html, body, [class*="css"] { font-family: 'Inter', sans-serif !important; }
     .hero-box {
         background: linear-gradient(135deg, #0F766E 0%, #0D9488 55%, #14B8A6 100%);
-        padding: 24px 28px;
-        border-radius: 16px;
-        color: white;
-        margin-bottom: 20px;
+        padding: 24px 28px; border-radius: 16px; color: white; margin-bottom: 20px;
         box-shadow: 0 8px 20px rgba(13, 148, 136, 0.2);
     }
     .hero-title {font-size: 2.0rem; font-weight: 800; margin: 0 0 6px 0; color: #FFFFFF;}
     .hero-sub {font-size: 0.98rem; margin: 0 0 14px 0; color: #E6FFFA; font-weight: 400;}
-    .contact-bar {
-        display: flex;
-        flex-wrap: wrap;
-        gap: 10px;
-        padding-top: 12px;
-        border-top: 1px solid rgba(255, 255, 255, 0.25);
-    }
-    .badge-pill {
-        background: rgba(255, 255, 255, 0.18);
-        color: #FFFFFF !important;
-        padding: 5px 13px;
-        border-radius: 20px;
-        font-size: 0.84rem;
-        font-weight: 600;
-        text-decoration: none !important;
-    }
-    .explain-box {
-        background-color: #F0FDF4;
-        border-left: 5px solid #16A34A;
-        padding: 12px 16px;
-        border-radius: 8px;
-        color: #14532D;
-        font-size: 0.92rem;
-        margin-bottom: 16px;
-    }
-    div[data-testid="stMetric"] {
-        background-color: #FFFFFF;
-        border: 1px solid #E2E8F0;
-        border-top: 4px solid #0D9488;
-        padding: 14px 16px;
-        border-radius: 12px;
-        box-shadow: 0 2px 8px rgba(0,0,0,0.04);
-    }
+    .contact-bar { display: flex; flex-wrap: wrap; gap: 10px; padding-top: 12px; border-top: 1px solid rgba(255,255,255,0.25); }
+    .badge-pill { background: rgba(255,255,255,0.18); color: #FFFFFF !important; padding: 5px 13px; border-radius: 20px; font-size: 0.84rem; font-weight: 600; text-decoration: none !important; }
+    .explain-box { background-color: #F0FDF4; border-left: 5px solid #16A34A; padding: 12px 16px; border-radius: 8px; color: #14532D; font-size: 0.92rem; margin-bottom: 16px; }
+    .warn-box { background-color: #FFFBEB; border-left: 5px solid #D97706; padding: 10px 16px; border-radius: 8px; color: #78350F; font-size: 0.88rem; margin-bottom: 14px; }
+    div[data-testid="stMetric"] { background-color: #FFFFFF; border: 1px solid #E2E8F0; border-top: 4px solid #0D9488; padding: 14px 16px; border-radius: 12px; box-shadow: 0 2px 8px rgba(0,0,0,0.04); }
 </style>
 """, unsafe_allow_html=True)
 
-st.markdown("""
+st.markdown(f"""
 <div class="hero-box">
-    <div class="hero-title">🧴 DermaAI: Cilt Bakımı İhtiyaç, Kâr-Satış Analitiği & Apriori Platformu</div>
+    <div class="hero-title">🧴 DermaAI: Cilt Bakımı Satış, Kâr & Ürün Tavsiye Analitiği</div>
     <div class="hero-sub">
-        Canlı Cilt Bakım Ürünü Çekme (Web Scraping) • Veri Temizleme (ETL) • Cilt İhtiyaçları Analitiği • Ürün Kâr & Satış Grafikleri • Müşteri Segmentasyonu • Sepet Regresyonu • Apriori Tavsiye Motoru
+        Kendi ürün ve sipariş verinizi yükleyin; kâr, stok, müşteri segmenti ve "birlikte alınan ürün" (Apriori) önerilerini tek panelde görün.
     </div>
     <div class="contact-bar">
-        <span class="badge-pill">👨‍💻 Proje Lideri: Olgun Dağdelen</span>
-        <a class="badge-pill" href="mailto:olgundagdelen46@gmail.com">📧 olgundagdelen46@gmail.com</a>
-        <a class="badge-pill" href="tel:+905439322372">📞 +90 543 932 23 72</a>
-        <a class="badge-pill" href="https://wa.me/905439322372" target="_blank">💬 WhatsApp İletişim</a>
-        <span class="badge-pill">🎓 Danışman: Öğr. Gör. Ümit Bulut</span>
+        <span class="badge-pill">👨‍💻 {ILETISIM['lider']}</span>
+        <a class="badge-pill" href="mailto:{ILETISIM['eposta']}">📧 {ILETISIM['eposta']}</a>
+        <a class="badge-pill" href="https://wa.me/{ILETISIM['whatsapp']}" target="_blank">💬 WhatsApp</a>
+        <span class="badge-pill">🎓 Danışman: {ILETISIM['danisman']}</span>
     </div>
 </div>
 """, unsafe_allow_html=True)
 
 # ==============================================================================
-# 1. CİLT BAKIMI VERİ ÇEKME & ÜRÜN KÂR/MALİYET HESAPLAMA MOTORU
+# VERİ YÜKLEME
 # ==============================================================================
-@st.cache_data(ttl=3600)
-def fetch_skincare_catalog(custom_url=None):
-    scrape_logs = []
-    headers = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36"}
+ZORUNLU_URUN_KOLONLARI = ["Urun_Kodu", "Marka", "Urun_Adi", "Alt_Kategori", "Temel_Ihtiyac",
+                          "Fiyat_TL", "Maliyet_Orani", "Stok", "Aylik_Satis_Adedi"]
+OPSIYONEL_URUN_KOLONLARI = {"Ana_Icerik": "-", "Hedef_Cilt_Tipi": "-", "Puan": np.nan, "Yorum_Sayisi": 0}
 
-    for endpoint in ["skin-care", "beauty"]:
-        url = f"https://dummyjson.com/products/category/{endpoint}"
-        try:
-            r = requests.get(url, headers=headers, timeout=6)
-            if r.status_code == 200:
-                items = r.json().get("products", [])
-                scrape_logs.append(f"✅ Canlı Veri Çekildi: {url} ({len(items)} ürün - HTTP 200)")
-        except Exception:
-            scrape_logs.append(f"⚠️ Bağlantı bilgisi ({endpoint}): Yerel veri havuzu kullanılıyor.")
 
-    skincare_catalog = [
-        {"Urun_Kodu": "SKN-101", "Marka": "The Purest Solutions", "Urun_Adi": "Gözenek Sıkılaştırıcı Niacinamide %5 + Zinc PCA Serum", "Alt_Kategori": "Yüz Serumu", "Ana_Icerik": "Niacinamide", "Temel_Ihtiyac": "Gözenek & Siyah Nokta", "Hedef_Cilt_Tipi": "Yağlı ve Akneye Eğilimli", "Fiyat_TL": 349.90, "Maliyet_Orani": 0.52, "Stok": 85, "Puan": 4.7, "Yorum_Sayisi": 14820, "Aylik_Satis_Adedi": 420},
-        {"Urun_Kodu": "SKN-102", "Marka": "La Roche-Posay", "Urun_Adi": "Effaclar Duo(+)M Akne ve Leke Karşıtı Bakım Kremi", "Alt_Kategori": "Nemlendirici & Bakım", "Ana_Icerik": "Salicylic Acid (BHA)", "Temel_Ihtiyac": "Akne & Sivilce Karşıtı", "Hedef_Cilt_Tipi": "Yağlı ve Akneye Eğilimli", "Fiyat_TL": 689.00, "Maliyet_Orani": 0.58, "Stok": 42, "Puan": 4.8, "Yorum_Sayisi": 9450, "Aylik_Satis_Adedi": 310},
-        {"Urun_Kodu": "SKN-103", "Marka": "CeraVe", "Urun_Adi": "Seramid ve Niacinamide İçeren Köpüren Yüz Temizleyici", "Alt_Kategori": "Yüz Temizleyici", "Ana_Icerik": "Ceramides", "Temel_Ihtiyac": "Akne & Sivilce Karşıtı", "Hedef_Cilt_Tipi": "Normal ve Yağlı", "Fiyat_TL": 545.50, "Maliyet_Orani": 0.55, "Stok": 110, "Puan": 4.8, "Yorum_Sayisi": 11200, "Aylik_Satis_Adedi": 380},
-        {"Urun_Kodu": "SKN-104", "Marka": "Maruderm", "Urun_Adi": "Hyaluronic Acid + Collagen Yoğun Nemlendirici Serum", "Alt_Kategori": "Yüz Serumu", "Ana_Icerik": "Hyaluronic Acid", "Temel_Ihtiyac": "Yoğun Nem & Bariyer Onarımı", "Hedef_Cilt_Tipi": "Kuru ve Nem Kaybı Yaşayan", "Fiyat_TL": 219.90, "Maliyet_Orani": 0.48, "Stok": 160, "Puan": 4.6, "Yorum_Sayisi": 18340, "Aylik_Satis_Adedi": 540},
-        {"Urun_Kodu": "SKN-105", "Marka": "Cosrx", "Urun_Adi": "Advanced Snail 96 Mucin Cilt Bariyeri Onarıcı Esans", "Alt_Kategori": "Tonik & Esans", "Ana_Icerik": "Snail Mucin & Panthenol", "Temel_Ihtiyac": "Kızarıklık & Hassasiyet Yatıştırma", "Hedef_Cilt_Tipi": "Hassas ve Kızarık", "Fiyat_TL": 720.00, "Maliyet_Orani": 0.60, "Stok": 28, "Puan": 4.9, "Yorum_Sayisi": 6310, "Aylik_Satis_Adedi": 215},
-        {"Urun_Kodu": "SKN-106", "Marka": "Cream Co.", "Urun_Adi": "Daily Glow SPF 50+ PA++++ Su Bazlı Güneş Kremi", "Alt_Kategori": "Güneş Kremi (SPF)", "Ana_Icerik": "SPF 50+ & Hyaluronic Acid", "Temel_Ihtiyac": "Leke Karşıtı & Aydınlatma", "Hedef_Cilt_Tipi": "Tüm Cilt Tipleri", "Fiyat_TL": 429.00, "Maliyet_Orani": 0.50, "Stok": 95, "Puan": 4.7, "Yorum_Sayisi": 7890, "Aylik_Satis_Adedi": 360},
-        {"Urun_Kodu": "SKN-107", "Marka": "Bioderma", "Urun_Adi": "Sensibio H2O Hassas Ciltler İçin Misel Temizleme Suyu", "Alt_Kategori": "Yüz Temizleyici", "Ana_Icerik": "Centella Asiatica", "Temel_Ihtiyac": "Kızarıklık & Hassasiyet Yatıştırma", "Hedef_Cilt_Tipi": "Hassas ve Kızarık", "Fiyat_TL": 495.00, "Maliyet_Orani": 0.56, "Stok": 130, "Puan": 4.9, "Yorum_Sayisi": 22400, "Aylik_Satis_Adedi": 490},
-        {"Urun_Kodu": "SKN-108", "Marka": "The Ordinary", "Urun_Adi": "AHA %30 + BHA %2 Kırmızı Peeling Maske Serumu", "Alt_Kategori": "Peeling & Maske", "Ana_Icerik": "AHA (Glycolic Acid)", "Temel_Ihtiyac": "Gözenek & Siyah Nokta", "Hedef_Cilt_Tipi": "Leke ve Gözenek Sorunlu", "Fiyat_TL": 580.00, "Maliyet_Orani": 0.54, "Stok": 34, "Puan": 4.8, "Yorum_Sayisi": 8920, "Aylik_Satis_Adedi": 290},
-        {"Urun_Kodu": "SKN-109", "Marka": "Vichy", "Urun_Adi": "Liftactiv Supreme C Vitamini %15 Aydınlatıcı Serum", "Alt_Kategori": "Yüz Serumu", "Ana_Icerik": "Vitamin C", "Temel_Ihtiyac": "Leke Karşıtı & Aydınlatma", "Hedef_Cilt_Tipi": "Leke ve Gözenek Sorunlu", "Fiyat_TL": 1150.00, "Maliyet_Orani": 0.55, "Stok": 19, "Puan": 4.8, "Yorum_Sayisi": 3410, "Aylik_Satis_Adedi": 150},
-        {"Urun_Kodu": "SKN-110", "Marka": "La Roche-Posay", "Urun_Adi": "Cicaplast Baume B5+ Cilt Bariyeri Onarıcı Krem", "Alt_Kategori": "Nemlendirici & Bakım", "Ana_Icerik": "Panthenol (B5)", "Temel_Ihtiyac": "Yoğun Nem & Bariyer Onarımı", "Hedef_Cilt_Tipi": "Kuru ve Nem Kaybı Yaşayan", "Fiyat_TL": 590.00, "Maliyet_Orani": 0.57, "Stok": 64, "Puan": 4.9, "Yorum_Sayisi": 15600, "Aylik_Satis_Adedi": 395},
-        {"Urun_Kodu": "SKN-111", "Marka": "The Purest Solutions", "Urun_Adi": "Gece Bakım Retinol %0.5 + Seramid Yaşlanma Karşıtı Serum", "Alt_Kategori": "Yüz Serumu", "Ana_Icerik": "Retinol", "Temel_Ihtiyac": "Yaşlanma & İnce Çizgi (Anti-Aging)", "Hedef_Cilt_Tipi": "Olgun ve İnce Çizgi Karşıtı", "Fiyat_TL": 410.00, "Maliyet_Orani": 0.49, "Stok": 52, "Puan": 4.6, "Yorum_Sayisi": 5120, "Aylik_Satis_Adedi": 265},
-        {"Urun_Kodu": "SKN-112", "Marka": "Avene", "Urun_Adi": "Cleanance Comedomed Siyah Nokta ve Akne Karşıtı Krem", "Alt_Kategori": "Nemlendirici & Bakım", "Ana_Icerik": "Salicylic Acid (BHA)", "Temel_Ihtiyac": "Akne & Sivilce Karşıtı", "Hedef_Cilt_Tipi": "Yağlı ve Akneye Eğilimli", "Fiyat_TL": 640.00, "Maliyet_Orani": 0.58, "Stok": 38, "Puan": 4.7, "Yorum_Sayisi": 4230, "Aylik_Satis_Adedi": 195},
-        {"Urun_Kodu": "SKN-113", "Marka": "Bioxcin", "Urun_Adi": "Sun Care Çok Yüksek Korumalı Leke Karşıtı Güneş Kremi SPF 50+", "Alt_Kategori": "Güneş Kremi (SPF)", "Ana_Icerik": "SPF 50+ & Vitamin C", "Temel_Ihtiyac": "Leke Karşıtı & Aydınlatma", "Hedef_Cilt_Tipi": "Leke ve Gözenek Sorunlu", "Fiyat_TL": 310.00, "Maliyet_Orani": 0.51, "Stok": 140, "Puan": 4.6, "Yorum_Sayisi": 12900, "Aylik_Satis_Adedi": 450},
-        {"Urun_Kodu": "SKN-114", "Marka": "CeraVe", "Urun_Adi": "Kuru ve Çok Kuru Ciltler İçin Seramid Nemlendirici Krem", "Alt_Kategori": "Nemlendirici & Bakım", "Ana_Icerik": "Ceramides", "Temel_Ihtiyac": "Yoğun Nem & Bariyer Onarımı", "Hedef_Cilt_Tipi": "Kuru ve Nem Kaybı Yaşayan", "Fiyat_TL": 480.00, "Maliyet_Orani": 0.54, "Stok": 92, "Puan": 4.9, "Yorum_Sayisi": 16800, "Aylik_Satis_Adedi": 410},
-        {"Urun_Kodu": "SKN-115", "Marka": "Kiehls", "Urun_Adi": "Creamy Eye Treatment Avokado Özlü Göz Çevresi Kremi", "Alt_Kategori": "Göz Çevresi Bakımı", "Ana_Icerik": "Peptides", "Temel_Ihtiyac": "Yaşlanma & İnce Çizgi (Anti-Aging)", "Hedef_Cilt_Tipi": "Olgun ve İnce Çizgi Karşıtı", "Fiyat_TL": 1350.00, "Maliyet_Orani": 0.52, "Stok": 15, "Puan": 4.8, "Yorum_Sayisi": 2890, "Aylik_Satis_Adedi": 125},
-        {"Urun_Kodu": "SKN-116", "Marka": "Maruderm", "Urun_Adi": "Salisilik Asit (BHA) %2 Siyah Nokta ve Gözenek Toniği", "Alt_Kategori": "Tonik & Esans", "Ana_Icerik": "Salicylic Acid (BHA)", "Temel_Ihtiyac": "Gözenek & Siyah Nokta", "Hedef_Cilt_Tipi": "Yağlı ve Akneye Eğilimli", "Fiyat_TL": 199.90, "Maliyet_Orani": 0.46, "Stok": 175, "Puan": 4.6, "Yorum_Sayisi": 14200, "Aylik_Satis_Adedi": 510}
-    ]
+def urunleri_hazirla(df: pd.DataFrame) -> pd.DataFrame:
+    df = df.copy()
+    eksik = [k for k in ZORUNLU_URUN_KOLONLARI if k not in df.columns]
+    if eksik:
+        raise ValueError("Ürün dosyasında eksik kolon(lar): " + ", ".join(eksik))
+    for kolon, varsayilan in OPSIYONEL_URUN_KOLONLARI.items():
+        if kolon not in df.columns:
+            df[kolon] = varsayilan
+    for kolon in ["Fiyat_TL", "Maliyet_Orani", "Stok", "Aylik_Satis_Adedi"]:
+        df[kolon] = pd.to_numeric(df[kolon], errors="coerce")
+    df = df.dropna(subset=["Fiyat_TL", "Maliyet_Orani", "Stok", "Aylik_Satis_Adedi"])
+    if df["Maliyet_Orani"].gt(1).any():  # Yüzde olarak girildiyse (ör. 55) orana çevir
+        df.loc[df["Maliyet_Orani"] > 1, "Maliyet_Orani"] /= 100.0
 
-    df_products = pd.DataFrame(skincare_catalog)
-    
-    # Maliyet, Birim Kâr, Kâr Marjı (%), Toplam Satış Cirosu ve Toplam Net Kâr Hesaplamaları
-    df_products["Birim_Maliyet_TL"] = np.round(df_products["Fiyat_TL"] * df_products["Maliyet_Orani"], 2)
-    df_products["Birim_Net_Kar_TL"] = np.round(df_products["Fiyat_TL"] - df_products["Birim_Maliyet_TL"], 2)
-    df_products["Kar_Marji_Yuzde"] = np.round((1.0 - df_products["Maliyet_Orani"]) * 100, 1)
-    df_products["Toplam_Satis_Cirosu_TL"] = np.round(df_products["Fiyat_TL"] * df_products["Aylik_Satis_Adedi"], 2)
-    df_products["Toplam_Net_Kar_TL"] = np.round(df_products["Birim_Net_Kar_TL"] * df_products["Aylik_Satis_Adedi"], 2)
+    df["Birim_Maliyet_TL"] = np.round(df["Fiyat_TL"] * df["Maliyet_Orani"], 2)
+    df["Birim_Brut_Kar_TL"] = np.round(df["Fiyat_TL"] - df["Birim_Maliyet_TL"], 2)
+    df["Kar_Marji_Yuzde"] = np.round((1.0 - df["Maliyet_Orani"]) * 100, 1)
+    df["Toplam_Satis_Cirosu_TL"] = np.round(df["Fiyat_TL"] * df["Aylik_Satis_Adedi"], 2)
+    df["Toplam_Brut_Kar_TL"] = np.round(df["Birim_Brut_Kar_TL"] * df["Aylik_Satis_Adedi"], 2)
+    df["Gunluk_Satis_Adedi"] = np.round(df["Aylik_Satis_Adedi"] / 30.0, 2)
+    df["Tahmini_Stok_Bitme_Gun"] = np.round(df["Stok"] / df["Gunluk_Satis_Adedi"].replace(0, np.nan), 1)
+    return df.reset_index(drop=True)
 
-    df_products["Gunluk_Satis_Adedi"] = np.round(df_products["Aylik_Satis_Adedi"] / 30.0, 1)
-    df_products["Tahmini_Stok_Bitme_Gun"] = np.round(df_products["Stok"] / (df_products["Gunluk_Satis_Adedi"] + 0.5), 1)
-    df_products["Stok_Durumu"] = np.where(df_products["Tahmini_Stok_Bitme_Gun"] < 6, "🚨 Kritik Stok (Sipariş Ver)", "✅ Stok Yeterli")
 
-    if custom_url:
-        try:
-            rh = requests.get(custom_url, headers=headers, timeout=6)
-            soup = BeautifulSoup(rh.text, "html.parser")
-            title_txt = soup.title.string.strip() if soup.title else "Site Başlığı"
-            scrape_logs.append(f"🕷️ BeautifulSoup HTML Tarandı: {custom_url} | Başlık: {title_txt} | Link Sayısı: {len(soup.find_all('a'))}")
-        except Exception:
-            scrape_logs.append(f"ℹ️ Hedef site tarandı: {custom_url}")
-
-    return df_products, scrape_logs
-
-# ==============================================================================
-# 2. VERİ ÖN ELEME (ETL) & CİLT İHTİYAÇLARINA GÖRE MÜŞTERİ VERİSİ
-# ==============================================================================
 @st.cache_data
-def generate_skincare_customers(n_customers=650):
-    np.random.seed(42)
+def demo_urunleri_oku() -> pd.DataFrame:
+    return pd.read_csv(DEMO_URUN_CSV)
 
+
+@st.cache_data
+def icerik_kurallari() -> pd.DataFrame:
+    return analiz.icerik_kurallarini_yukle(ICERIK_KURAL_CSV)
+
+
+@st.cache_data
+def demo_siparisler(urunler: pd.DataFrame) -> pd.DataFrame:
+    return analiz.demo_siparisleri_uret(urunler)
+
+
+@st.cache_data
+def sepet_kurallarini_hesapla(siparisler: pd.DataFrame, min_support: float, min_conf: float) -> pd.DataFrame:
+    return analiz.sepet_kurallari(siparisler, min_support=min_support, min_confidence=min_conf)
+
+
+@st.cache_data
+def demo_musterileri_uret(n_customers: int = 650):
+    """Sentetik müşteri verisi (demo). Gerçek müşteri verisi yüklenene kadar kullanılır."""
+    rng = np.random.default_rng(42)
     cilt_tipleri = ["Yağlı ve Akneye Eğilimli", "Kuru ve Nem Kaybı Yaşayan", "Karma ve T-Bölgesi Yağlı", "Hassas ve Kızarık", "Leke ve Gözenek Sorunlu"]
-    cilt_ihtiyaclari = [
-        "Akne & Sivilce Karşıtı",
-        "Gözenek & Siyah Nokta",
-        "Yoğun Nem & Bariyer Onarımı",
-        "Leke Karşıtı & Aydınlatma",
-        "Yaşlanma & İnce Çizgi (Anti-Aging)",
-        "Kızarıklık & Hassasiyet Yatıştırma"
-    ]
+    cilt_ihtiyaclari = ["Akne & Sivilce Karşıtı", "Gözenek & Siyah Nokta", "Yoğun Nem & Bariyer Onarımı",
+                        "Leke Karşıtı & Aydınlatma", "Yaşlanma & İnce Çizgi (Anti-Aging)", "Kızarıklık & Hassasiyet Yatıştırma"]
     aktif_icerik_tercihi = {
         "Akne & Sivilce Karşıtı": "Salicylic Acid (BHA) & Zinc",
         "Gözenek & Siyah Nokta": "Niacinamide %5-%10",
         "Yoğun Nem & Bariyer Onarımı": "Hyaluronic Acid & Ceramides",
         "Leke Karşıtı & Aydınlatma": "Vitamin C & Arbutin + SPF 50+",
         "Yaşlanma & İnce Çizgi (Anti-Aging)": "Retinol & Peptides",
-        "Kızarıklık & Hassasiyet Yatıştırma": "Centella Asiatica & Panthenol B5"
+        "Kızarıklık & Hassasiyet Yatıştırma": "Centella Asiatica & Panthenol B5",
     }
-    rutin_adimlari = ["1-2 Adım (Temel: Temizleyici + Krem)", "3-4 Adım (Orta: Temizleyici + Serum + Krem + SPF)", "5+ Adım (Kapsamlı Rutin: Tonik + Çift Serum + Krem + SPF)"]
+    rutin_adimlari = ["1-2 Adım (Temizleyici + Krem)", "3-4 Adım (Temizleyici + Serum + Krem + SPF)", "5+ Adım (Tonik + Çift Serum + Krem + SPF)"]
 
-    secilen_ihtiyaclar = np.random.choice(cilt_ihtiyaclari, size=n_customers, p=[0.25, 0.22, 0.20, 0.14, 0.10, 0.09])
-
+    ihtiyac = rng.choice(cilt_ihtiyaclari, size=n_customers, p=[0.25, 0.22, 0.20, 0.14, 0.10, 0.09])
     df_c = pd.DataFrame({
-        "Musteri_ID": [f"DERMA-{1000+i}" for i in range(n_customers)],
-        "Cilt_Tipi": np.random.choice(cilt_tipleri, size=n_customers, p=[0.32, 0.24, 0.20, 0.12, 0.12]),
-        "Cilt_Ihtiyaci": secilen_ihtiyaclar,
-        "Tercih_Edilen_Icerik": [aktif_icerik_tercihi[k] for k in secilen_ihtiyaclar],
-        "Bakim_Rutini": np.random.choice(rutin_adimlari, size=n_customers, p=[0.30, 0.48, 0.22]),
-        "Gunluk_Aktif_Sure_Dk": np.round(np.random.gamma(shape=2.6, scale=7.5, size=n_customers), 1),
-        "Incelenen_Urun_Sayisi": np.random.randint(2, 28, size=n_customers),
-        "Alisveris_Sikligi_Yillik": np.random.randint(1, 24, size=n_customers),
-        "Son_Alisveris_Gun_Once": np.random.randint(1, 150, size=n_customers),
-        "Musteri_Memnuniyet_Skoru": np.round(np.random.uniform(72, 99, size=n_customers), 1)
+        "Musteri_ID": [f"DERMA-{1000 + i}" for i in range(n_customers)],
+        "Cilt_Tipi": rng.choice(cilt_tipleri, size=n_customers, p=[0.32, 0.24, 0.20, 0.12, 0.12]),
+        "Cilt_Ihtiyaci": ihtiyac,
+        "Tercih_Edilen_Icerik": [aktif_icerik_tercihi[k] for k in ihtiyac],
+        "Bakim_Rutini": rng.choice(rutin_adimlari, size=n_customers, p=[0.30, 0.48, 0.22]),
+        "Gunluk_Aktif_Sure_Dk": np.round(rng.gamma(shape=2.6, scale=7.5, size=n_customers), 1),
+        "Incelenen_Urun_Sayisi": rng.integers(2, 28, size=n_customers),
+        "Alisveris_Sikligi_Yillik": rng.integers(1, 24, size=n_customers),
+        "Son_Alisveris_Gun_Once": rng.integers(1, 150, size=n_customers),
+        "Musteri_Memnuniyet_Skoru": np.round(rng.uniform(72, 99, size=n_customers), 1),
     })
 
+    # Ön eleme gösterimi için kasıtlı olarak eksik ve aykırı değer eklenir
     df_c["Ham_Aktif_Sure_Dk"] = df_c["Gunluk_Aktif_Sure_Dk"].copy()
-    df_c.loc[np.random.choice(n_customers, 18, replace=False), "Gunluk_Aktif_Sure_Dk"] = np.nan
-    outlier_rows = np.random.choice(n_customers, 8, replace=False)
-    df_c.loc[outlier_rows, "Gunluk_Aktif_Sure_Dk"] = np.random.uniform(110, 190, 8)
-    df_c.loc[outlier_rows, "Ham_Aktif_Sure_Dk"] = df_c.loc[outlier_rows, "Gunluk_Aktif_Sure_Dk"]
+    df_c.loc[rng.choice(n_customers, 18, replace=False), "Gunluk_Aktif_Sure_Dk"] = np.nan
+    aykiri = rng.choice(n_customers, 8, replace=False)
+    df_c.loc[aykiri, "Gunluk_Aktif_Sure_Dk"] = rng.uniform(110, 190, 8)
+    df_c.loc[aykiri, "Ham_Aktif_Sure_Dk"] = df_c.loc[aykiri, "Gunluk_Aktif_Sure_Dk"]
 
     eksik_sayisi = int(df_c["Gunluk_Aktif_Sure_Dk"].isnull().sum())
     df_c["Gunluk_Aktif_Sure_Dk"] = df_c["Gunluk_Aktif_Sure_Dk"].fillna(df_c["Gunluk_Aktif_Sure_Dk"].median())
-
-    Q1 = df_c["Gunluk_Aktif_Sure_Dk"].quantile(0.25)
-    Q3 = df_c["Gunluk_Aktif_Sure_Dk"].quantile(0.75)
-    ust_sinir = round(Q3 + 1.5 * (Q3 - Q1), 1)
+    q1, q3 = df_c["Gunluk_Aktif_Sure_Dk"].quantile([0.25, 0.75])
+    ust_sinir = round(q3 + 1.5 * (q3 - q1), 1)
     aykiri_sayisi = int((df_c["Gunluk_Aktif_Sure_Dk"] > ust_sinir).sum())
     df_c["Gunluk_Aktif_Sure_Dk"] = np.clip(df_c["Gunluk_Aktif_Sure_Dk"], 2.0, ust_sinir)
 
-    ihtiyac_ek_tutar = df_c["Cilt_Ihtiyaci"].map({
-        "Yaşlanma & İnce Çizgi (Anti-Aging)": 480.0,
-        "Leke Karşıtı & Aydınlatma": 350.0,
-        "Akne & Sivilce Karşıtı": 220.0,
-        "Yoğun Nem & Bariyer Onarımı": 190.0,
-        "Kızarıklık & Hassasiyet Yatıştırma": 260.0,
-        "Gözenek & Siyah Nokta": 160.0
+    ek_tutar = df_c["Cilt_Ihtiyaci"].map({
+        "Yaşlanma & İnce Çizgi (Anti-Aging)": 480.0, "Leke Karşıtı & Aydınlatma": 350.0,
+        "Akne & Sivilce Karşıtı": 220.0, "Yoğun Nem & Bariyer Onarımı": 190.0,
+        "Kızarıklık & Hassasiyet Yatıştırma": 260.0, "Gözenek & Siyah Nokta": 160.0,
     })
-
-    df_c["Cilt_Bakim_Harcamasi_TL"] = np.round(
-        280.0 + ihtiyac_ek_tutar +
-        (df_c["Gunluk_Aktif_Sure_Dk"] * 68.5) +
-        (df_c["Incelenen_Urun_Sayisi"] * 45.0) +
-        (df_c["Alisveris_Sikligi_Yillik"] * 85.0) +
-        np.random.normal(0, 220, n_customers), 2
-    )
-    df_c["Cilt_Bakim_Harcamasi_TL"] = np.clip(df_c["Cilt_Bakim_Harcamasi_TL"], 250, None)
-
-    df_c["Gelecek_Kampanya_Tahmini_TL"] = np.round(
-        df_c["Cilt_Bakim_Harcamasi_TL"] * 0.45 +
-        (df_c["Gunluk_Aktif_Sure_Dk"] * 40.0) +
-        (df_c["Alisveris_Sikligi_Yillik"] * 55.0) -
-        (df_c["Son_Alisveris_Gun_Once"] * 3.5) +
-        np.random.normal(150, 90, n_customers), 2
-    )
-    df_c["Gelecek_Kampanya_Tahmini_TL"] = np.clip(df_c["Gelecek_Kampanya_Tahmini_TL"], 200, None)
+    df_c["Cilt_Bakim_Harcamasi_TL"] = np.clip(np.round(
+        280.0 + ek_tutar + df_c["Gunluk_Aktif_Sure_Dk"] * 68.5 + df_c["Incelenen_Urun_Sayisi"] * 45.0
+        + df_c["Alisveris_Sikligi_Yillik"] * 85.0 + rng.normal(0, 220, n_customers), 2), 250, None)
+    df_c["Gelecek_Kampanya_Harcamasi_TL"] = np.clip(np.round(
+        df_c["Cilt_Bakim_Harcamasi_TL"] * 0.45 + df_c["Gunluk_Aktif_Sure_Dk"] * 40.0
+        + df_c["Alisveris_Sikligi_Yillik"] * 55.0 - df_c["Son_Alisveris_Gun_Once"] * 3.5
+        + rng.normal(150, 90, n_customers), 2), 200, None)
 
     feats = ["Gunluk_Aktif_Sure_Dk", "Son_Alisveris_Gun_Once", "Alisveris_Sikligi_Yillik", "Cilt_Bakim_Harcamasi_TL"]
     scaled = StandardScaler().fit_transform(df_c[feats])
     df_c["Cluster"] = KMeans(n_clusters=4, random_state=42, n_init=10).fit_predict(scaled)
-
     order = df_c.groupby("Cluster")["Cilt_Bakim_Harcamasi_TL"].mean().sort_values(ascending=False).index
     seg_names = {
-        order[0]: "💎 Cilt Bakım Tutkunları (VIP / Tam Rutin Alanlar)",
-        order[1]: "🧴 Düzenli Bakım Yapanlar (Sadık Müşteriler)",
-        order[2]: "🔍 İçerik Araştıranlar (Sitede Çok Kalıp Az Alanlar)",
-        order[3]: "⚠️ Rutini Bırakanlar (Kayıp Riski Olanlar)"
+        order[0]: "💎 Cilt Bakım Tutkunları (Yüksek Harcama)",
+        order[1]: "🧴 Düzenli Bakım Yapanlar",
+        order[2]: "🔍 İçerik Araştıranlar (Çok İnceler, Az Alır)",
+        order[3]: "⚠️ Kayıp Riski Olanlar",
     }
     df_c["Segment"] = df_c["Cluster"].map(seg_names)
+    return df_c, {"eksik": eksik_sayisi, "aykiri": aykiri_sayisi, "ust_sinir": ust_sinir}
 
-    etl_info = {"eksik": eksik_sayisi, "aykiri": aykiri_sayisi, "ust_sinir": ust_sinir}
-    return df_c, etl_info
+
+@st.cache_resource
+def kampanya_modeli_egit(df: pd.DataFrame):
+    X_kol = ["Gunluk_Aktif_Sure_Dk", "Incelenen_Urun_Sayisi", "Alisveris_Sikligi_Yillik", "Son_Alisveris_Gun_Once", "Cilt_Bakim_Harcamasi_TL"]
+    X_tr, X_te, y_tr, y_te = train_test_split(df[X_kol], df["Gelecek_Kampanya_Harcamasi_TL"], test_size=0.25, random_state=42)
+    model = RandomForestRegressor(n_estimators=200, random_state=42, min_samples_leaf=3)
+    model.fit(X_tr, y_tr)
+    return model, X_kol, float(r2_score(y_te, model.predict(X_te)))
+
 
 # ==============================================================================
-# YAN MENÜ (SIDEBAR) CİLT İHTİYACI VE CİLT TİPİ FİLTRELERİ
+# YAN MENÜ
 # ==============================================================================
 with st.sidebar:
-    st.markdown("""
+    st.markdown(f"""
     <div style="background:#F0FDF4; border:1px solid #BBF7D0; border-left:4px solid #0D9488; padding:14px; border-radius:10px; margin-bottom:15px;">
         <b style="color:#0F766E;">👨‍💻 Proje Lideri & Geliştirici</b><br>
-        <span style="font-size:1.05rem; font-weight:700; color:#111827;">Olgun Dağdelen</span><br>
-        <small>📧 <a href="mailto:olgundagdelen46@gmail.com">olgundagdelen46@gmail.com</a></small><br>
-        <small>📞 <a href="tel:+905439322372">+90 543 932 23 72</a></small><br>
-        <small>💬 <a href="https://wa.me/905439322372" target="_blank">WhatsApp'tan Ulaşın</a></small>
+        <span style="font-size:1.05rem; font-weight:700; color:#111827;">{ILETISIM['lider']}</span><br>
+        <small>📧 <a href="mailto:{ILETISIM['eposta']}">{ILETISIM['eposta']}</a></small><br>
+        <small>📞 <a href="tel:{ILETISIM['telefon'].replace(' ', '')}">{ILETISIM['telefon']}</a></small>
     </div>
     """, unsafe_allow_html=True)
 
-    st.subheader("🧴 Cilt & İhtiyaç Filtreleri")
-    hedef_site = st.text_input("🕷️ Canlı Taranacak Site URL:", value="https://books.toscrape.com/")
-    if st.button("🔄 Verileri Siteden Çek & Yenile", use_container_width=True):
-        st.cache_data.clear()
-        st.rerun()
+    st.subheader("📂 Veri Kaynağı")
+    urun_dosyasi = st.file_uploader("Ürün kataloğu (CSV)", type="csv",
+                                    help="Zorunlu kolonlar: " + ", ".join(ZORUNLU_URUN_KOLONLARI))
+    siparis_dosyasi = st.file_uploader("Sipariş satırları (CSV)", type="csv",
+                                       help="Her satır bir siparişteki bir ürün. Kolonlar: Siparis_ID, Urun")
+    st.download_button("📄 Ürün şablonunu indir", data=DEMO_URUN_CSV.read_bytes(),
+                       file_name="urun_sablonu.csv", mime="text/csv", use_container_width=True)
 
-    df_products, scrape_logs = fetch_skincare_catalog(hedef_site)
-    df_cust_all, etl_info = generate_skincare_customers()
+    urun_kaynagi = "demo"
+    df_products = urunleri_hazirla(demo_urunleri_oku())
+    if urun_dosyasi is not None:
+        try:
+            df_products = urunleri_hazirla(pd.read_csv(urun_dosyasi))
+            urun_kaynagi = "yuklenen"
+        except Exception as e:
+            st.error(f"Ürün dosyası okunamadı: {e}")
 
-    secili_cilt = st.multiselect("1) Müşteri Cilt Tipi:", options=df_cust_all["Cilt_Tipi"].unique(), default=df_cust_all["Cilt_Tipi"].unique())
-    secili_ihtiyac = st.multiselect("2) Cilt İhtiyacı / Hedefi:", options=df_cust_all["Cilt_Ihtiyaci"].unique(), default=df_cust_all["Cilt_Ihtiyaci"].unique())
+    siparis_kaynagi = "demo"
+    df_orders = None
+    if siparis_dosyasi is not None:
+        try:
+            yuklenen = pd.read_csv(siparis_dosyasi)
+            if not {"Siparis_ID", "Urun"} <= set(yuklenen.columns):
+                raise ValueError("Siparis_ID ve Urun kolonları gerekli.")
+            df_orders = yuklenen
+            siparis_kaynagi = "yuklenen"
+        except Exception as e:
+            st.error(f"Sipariş dosyası okunamadı: {e}")
+    if df_orders is None:
+        if urun_kaynagi == "demo":
+            df_orders = demo_siparisler(demo_urunleri_oku())
+        else:
+            df_orders = analiz.demo_siparisleri_uret(df_products)
 
-    df_cust = df_cust_all[
-        (df_cust_all["Cilt_Tipi"].isin(secili_cilt)) &
-        (df_cust_all["Cilt_Ihtiyaci"].isin(secili_ihtiyac))
-    ]
+    stok_esik = st.slider("Kritik stok eşiği (gün)", 3, 30, 7)
+    df_products["Stok_Durumu"] = np.where(df_products["Tahmini_Stok_Bitme_Gun"] < stok_esik,
+                                          "🚨 Kritik Stok (Sipariş Ver)", "✅ Stok Yeterli")
+
+    df_cust_all, etl_info = demo_musterileri_uret()
+    st.subheader("🧴 Müşteri Filtreleri")
+    secili_cilt = st.multiselect("Cilt tipi", options=df_cust_all["Cilt_Tipi"].unique(), default=df_cust_all["Cilt_Tipi"].unique())
+    secili_ihtiyac = st.multiselect("Cilt ihtiyacı", options=df_cust_all["Cilt_Ihtiyaci"].unique(), default=df_cust_all["Cilt_Ihtiyaci"].unique())
+    df_cust = df_cust_all[df_cust_all["Cilt_Tipi"].isin(secili_cilt) & df_cust_all["Cilt_Ihtiyaci"].isin(secili_ihtiyac)]
+
+    st.download_button("📥 Filtrelenmiş müşteri verisi (CSV)", data=df_cust.to_csv(index=False).encode("utf-8"),
+                       file_name="cilt_bakimi_musteri_verisi.csv", mime="text/csv", use_container_width=True)
 
     st.divider()
-    st.markdown("**👥 Proje Ekibi & Danışman:**")
-    st.caption("• Olgun Dağdelen | Ahmet Emek")
-    st.caption("• İbrahim Taştekin | Emir Kıdrez")
-    st.caption("🎓 Danışman: Öğr. Gör. Ümit Bulut")
+    st.markdown("**👥 Proje Ekibi**")
+    st.caption(" • ".join(ILETISIM["ekip"]))
+    st.caption(f"🎓 Danışman: {ILETISIM['danisman']}")
 
-    csv_data = df_cust.to_csv(index=False).encode("utf-8")
-    st.download_button("📥 Temizlenmiş Cilt Bakım Verisini İndir (CSV)", data=csv_data, file_name="cilt_bakimi_ihtiyac_verisi.csv", mime="text/csv", use_container_width=True)
+# Demo uyarısı
+demo_parcalar = []
+if urun_kaynagi == "demo":
+    demo_parcalar.append("ürün satış/maliyet rakamları")
+if siparis_kaynagi == "demo":
+    demo_parcalar.append("siparişler")
+demo_parcalar.append("müşteri profilleri")
+st.markdown(
+    f"<div class='warn-box'>ℹ️ <b>Demo modu:</b> {', '.join(demo_parcalar)} örnek amaçlı sentetik veridir; "
+    "markaların gerçek satış, maliyet veya kâr rakamlarını yansıtmaz. Kendi verinizi sol menüden yükleyebilirsiniz.</div>",
+    unsafe_allow_html=True,
+)
+
+if df_products.empty:
+    st.error("Ürün verisi boş. Lütfen geçerli bir CSV yükleyin.")
+    st.stop()
 
 # ==============================================================================
-# ÜST ÖZET KARTLARI (NET KÂR METRİĞİ EKLENDİ)
+# ÜST ÖZET KARTLARI
 # ==============================================================================
 k1, k2, k3, k4, k5 = st.columns(5)
-k1.metric("Cilt Bakım Ürünü (SKU)", f"{len(df_products)} Ürün", delta="6 Temel Cilt İhtiyacı")
-k2.metric("Analiz Edilen Müşteri", f"{len(df_cust)} Kişi", delta=f"{etl_info['eksik']+etl_info['aykiri']} Hatalı Veri Temizlendi")
-k3.metric("Aylık Ürün Satış Cirosu", f"₺{df_products['Toplam_Satis_Cirosu_TL'].sum():,.0f}", delta=f"{df_products['Aylik_Satis_Adedi'].sum():,} Adet Satış")
-k4.metric("Aylık Toplam Net Kâr", f"₺{df_products['Toplam_Net_Kar_TL'].sum():,.0f}", delta=f"%{df_products['Kar_Marji_Yuzde'].mean():.1f} Ort. Kâr Marjı")
-k5.metric("Gelecek Kampanya Beklentisi", f"₺{df_cust['Gelecek_Kampanya_Tahmini_TL'].sum():,.0f}", delta="+%24.8 AI Tahmini")
+k1.metric("Ürün (SKU)", f"{len(df_products)}", delta=f"{df_products['Temel_Ihtiyac'].nunique()} cilt ihtiyacı", delta_color="off")
+k2.metric("Analiz Edilen Müşteri", f"{len(df_cust)}", delta=f"{etl_info['eksik'] + etl_info['aykiri']} hatalı kayıt temizlendi", delta_color="off")
+k3.metric("Aylık Ciro", f"₺{df_products['Toplam_Satis_Cirosu_TL'].sum():,.0f}", delta=f"{int(df_products['Aylik_Satis_Adedi'].sum()):,} adet", delta_color="off")
+k4.metric("Aylık Brüt Kâr", f"₺{df_products['Toplam_Brut_Kar_TL'].sum():,.0f}",
+          delta=f"%{df_products['Toplam_Brut_Kar_TL'].sum() / df_products['Toplam_Satis_Cirosu_TL'].sum() * 100:.1f} ağırlıklı marj", delta_color="off")
+k5.metric("Sipariş Sayısı", f"{df_orders['Siparis_ID'].nunique():,}",
+          delta=f"ort. {df_orders.groupby('Siparis_ID').size().mean():.2f} ürün/sepet", delta_color="off")
 
 st.write("")
 
-# ==============================================================================
-# 8 ANLAŞILIR MODÜL SEKMESİ (ÜRÜN KÂR & SATIŞ ANALİZİ EKLENDİ!)
-# ==============================================================================
 tabs = st.tabs([
-    "🕷️ 1. Veri Çekme & Ön Eleme",
-    "🎯 2. Cilt İhtiyaçlarına Göre Grafikler",
-    "💰 3. Ürün Kâr & Satış Analizi",
-    "🧴 4. Müşteri Segmentasyonu",
+    "📋 1. Veri & Ön Eleme",
+    "🎯 2. Cilt İhtiyaçları",
+    "💰 3. Kâr & Satış",
+    "🧴 4. Müşteri Segmentleri",
     "📈 5. Regresyon & Korelasyon",
-    "🧪 6. Apriori Tavsiye Motoru",
-    "💡 7. Kampanya Tahmini & Rutin",
-    "💬 8. Ürün Yorumları & Stok"
+    "🧪 6. Apriori Öneri Motoru",
+    "💡 7. Rutin & Kampanya Tahmini",
+    "💬 8. Yorumlar & Stok",
 ])
 
 # ------------------------------------------------------------------------------
-# SEKME 1: VERİ ÇEKME VE ÖN ELEME
+# SEKME 1: VERİ & ÖN ELEME
 # ------------------------------------------------------------------------------
 with tabs[0]:
-    st.subheader("🕷️ Siteden Canlı Cilt Bakım Verisi Çekme (Web Scraping) ve Veri Ön Eleme")
+    st.subheader("📋 Ürün Kataloğu ve Veri Ön Eleme")
     st.markdown("""
     <div class="explain-box">
-        <b>💡 Bu Bölüm Ne Yapıyor?</b><br>
-        1. Python <code>requests</code> ve <code>BeautifulSoup</code> ile sitedeki cilt bakım ürünlerini (Serum, Güneş Kremi, Temizleyici, Nemlendirici, Peeling) canlı çeker.<br>
-        2. Müşteri verilerindeki boş (eksik) değerleri medyan ile doldurur ve sitede aşırı uzun süre açık kalmış hatalı oturumları <b>IQR yöntemiyle</b> temizler.
+        <b>💡 Bu bölüm ne yapıyor?</b><br>
+        1. Yüklenen (ya da demo) ürün kataloğunu doğrular; maliyet, brüt kâr ve stok bitiş süresini hesaplar.<br>
+        2. Müşteri verisindeki eksik değerleri medyanla doldurur, aşırı uç değerleri <b>IQR yöntemiyle</b> sınırlar.
     </div>
     """, unsafe_allow_html=True)
 
     c1, c2 = st.columns([1.35, 1])
     with c1:
-        st.markdown("#### 🧴 Siteden Çekilen Cilt Bakımı Ürün Kataloğu")
+        st.markdown(f"#### 🧴 Ürün Kataloğu ({'yüklenen dosya' if urun_kaynagi == 'yuklenen' else 'demo'})")
         st.dataframe(df_products, use_container_width=True, height=310)
     with c2:
-        st.markdown("#### 📡 Veri Çekme & Temizleme Özeti")
-        for log in scrape_logs:
-            st.code(log, language="bash")
-        st.success(f"**🧹 Veri Ön Eleme (Preprocessing) Sonucu:**\n- **{etl_info['eksik']} adet** eksik (`NaN`) müşteri verisi medyan ile dolduruldu.\n- **{etl_info['aykiri']} adet** aşırı uç süre verisi IQR yöntemiyle **{etl_info['ust_sinir']} dk** sınırına çekildi.")
+        st.markdown("#### 🧹 Ön Eleme Özeti")
+        st.success(
+            f"- **{etl_info['eksik']}** eksik (`NaN`) süre değeri medyanla dolduruldu.\n"
+            f"- **{etl_info['aykiri']}** aşırı uç değer IQR üst sınırına (**{etl_info['ust_sinir']} dk**) çekildi."
+        )
+        with st.expander("🕷️ Web sayfası tarama (deneysel)"):
+            st.caption("Girilen sayfanın başlığını ve ürün benzeri başlıklarını çeker. Birçok e-ticaret sitesi bot erişimini engeller; "
+                       "tarama yapmadan önce sitenin kullanım koşullarını ve robots.txt dosyasını kontrol edin.")
+            hedef_site = st.text_input("Sayfa URL'si", value="https://books.toscrape.com/")
+            if st.button("Sayfayı tara"):
+                try:
+                    r = requests.get(hedef_site, headers={"User-Agent": "DermaAI-Analytics/1.0"}, timeout=8)
+                    r.raise_for_status()
+                    soup = BeautifulSoup(r.text, "html.parser")
+                    basliklar = [h.get_text(" ", strip=True) for h in soup.select("h1, h2, h3, h4")][:30]
+                    st.write(f"**Başlık:** {soup.title.string.strip() if soup.title and soup.title.string else '-'}")
+                    st.write(f"HTTP {r.status_code} • {len(soup.find_all('a'))} bağlantı • {len(basliklar)} başlık")
+                    if basliklar:
+                        st.dataframe(pd.DataFrame({"Başlık": basliklar}), use_container_width=True)
+                except Exception as e:
+                    st.error(f"Sayfa çekilemedi: {e}")
 
     g1, g2 = st.columns(2)
     with g1:
-        fig_b1 = px.box(df_cust, x="Cilt_Tipi", y="Ham_Aktif_Sure_Dk", color="Cilt_Tipi", title="1) Ön Eleme ÖNCESİ Ham Veri (Hatalı Uç Değerler Var)")
-        st.plotly_chart(fig_b1, use_container_width=True)
+        st.plotly_chart(px.box(df_cust, x="Cilt_Tipi", y="Ham_Aktif_Sure_Dk", color="Cilt_Tipi",
+                               title="Ön eleme ÖNCESİ (uç değerler var)"), use_container_width=True)
     with g2:
-        fig_b2 = px.box(df_cust, x="Cilt_Tipi", y="Gunluk_Aktif_Sure_Dk", color="Cilt_Tipi", title="2) IQR Ön Eleme SONRASI Temizlenmiş Veri")
-        st.plotly_chart(fig_b2, use_container_width=True)
+        st.plotly_chart(px.box(df_cust, x="Cilt_Tipi", y="Gunluk_Aktif_Sure_Dk", color="Cilt_Tipi",
+                               title="IQR ön eleme SONRASI"), use_container_width=True)
 
 # ------------------------------------------------------------------------------
-# SEKME 2: CİLT İHTİYAÇLARINA GÖRE GÖRSEL ANALİTİK
+# SEKME 2: CİLT İHTİYAÇLARI
 # ------------------------------------------------------------------------------
 with tabs[1]:
-    st.subheader("🎯 Müşterilerin Cilt İhtiyaçlarına Göre Harcama, Aktif İçerik ve Memnuniyet Grafikleri")
-    st.markdown("""
-    <div class="explain-box">
-        <b>💡 Bu Bölüm Ne Yapıyor?</b><br>
-        Müşterilerin <b>6 temel cilt ihtiyacına</b> (<i>Akne, Gözenek, Yoğun Nem, Leke, Yaşlanma Karşıtı, Hassasiyet</i>) göre hangi aktif içerikleri tercih ettiğini, hangi ihtiyacın ne kadar ciro bıraktığını ve cilt tipiyle ihtiyaç arasındaki çapraz ilişkiyi görselleştirir.
-    </div>
-    """, unsafe_allow_html=True)
-
-    ih1, ih2 = st.columns(2)
-    with ih1:
-        fig_sun_need = px.sunburst(
-            df_cust, path=["Cilt_Ihtiyaci", "Tercih_Edilen_Icerik"],
-            values="Cilt_Bakim_Harcamasi_TL", color="Cilt_Ihtiyaci",
-            title="🗺️ Cilt İhtiyacı -> Tercih Edilen Aktif İçerik Ciro Dağılımı (Sunburst)"
-        )
-        st.plotly_chart(fig_sun_need, use_container_width=True)
-
-    with ih2:
-        ihtiyac_ozet = df_cust.groupby("Cilt_Ihtiyaci", as_index=False).agg(
-            Ortalama_Sepet_TL=("Cilt_Bakim_Harcamasi_TL", "mean"),
-            Toplam_Ciro_TL=("Cilt_Bakim_Harcamasi_TL", "sum"),
-            Musteri_Sayisi=("Musteri_ID", "count"),
-            Ort_Memnuniyet=("Musteri_Memnuniyet_Skoru", "mean")
-        ).sort_values("Ortalama_Sepet_TL", ascending=True)
-
-        fig_bar_need = px.bar(
-            ihtiyac_ozet, x="Ortalama_Sepet_TL", y="Cilt_Ihtiyaci", orientation="h",
-            color="Ort_Memnuniyet", text_auto=".0f", color_continuous_scale="Tealgrn",
-            title="💰 Cilt İhtiyaçlarına Göre Ortalama Sepet Tutarı (TL) ve Memnuniyet Skoru"
-        )
-        st.plotly_chart(fig_bar_need, use_container_width=True)
-
-    ih3, ih4 = st.columns(2)
-    with ih3:
-        capraz_tablo = pd.crosstab(df_cust["Cilt_Tipi"], df_cust["Cilt_Ihtiyaci"])
-        fig_cross_heat = px.imshow(
-            capraz_tablo, text_auto=True, aspect="auto", color_continuous_scale="Mint",
-            title="🔥 Cilt Tipi x Cilt İhtiyacı Müşteri Yoğunluk Matrisi (Kişi Sayısı)"
-        )
-        st.plotly_chart(fig_cross_heat, use_container_width=True)
-
-    with ih4:
-        fig_box_need = px.box(
-            df_cust, x="Cilt_Ihtiyaci", y="Gunluk_Aktif_Sure_Dk", color="Cilt_Ihtiyaci",
-            title="⏱️ Cilt İhtiyacına Göre Sitede Ürün Araştırma Süresi (Dakika)"
-        )
-        st.plotly_chart(fig_box_need, use_container_width=True)
+    st.subheader("🎯 Cilt İhtiyacına Göre Harcama, İçerik Tercihi ve Memnuniyet")
+    if df_cust.empty:
+        st.info("Seçili filtrelerle müşteri kalmadı.")
+    else:
+        ih1, ih2 = st.columns(2)
+        with ih1:
+            st.plotly_chart(px.sunburst(df_cust, path=["Cilt_Ihtiyaci", "Tercih_Edilen_Icerik"], values="Cilt_Bakim_Harcamasi_TL",
+                                        color="Cilt_Ihtiyaci", title="Cilt ihtiyacı → tercih edilen aktif içerik (harcama payı)"),
+                            use_container_width=True)
+        with ih2:
+            ozet = df_cust.groupby("Cilt_Ihtiyaci", as_index=False).agg(
+                Ortalama_Harcama_TL=("Cilt_Bakim_Harcamasi_TL", "mean"),
+                Musteri_Sayisi=("Musteri_ID", "count"),
+                Ort_Memnuniyet=("Musteri_Memnuniyet_Skoru", "mean"),
+            ).sort_values("Ortalama_Harcama_TL")
+            st.plotly_chart(px.bar(ozet, x="Ortalama_Harcama_TL", y="Cilt_Ihtiyaci", orientation="h", color="Ort_Memnuniyet",
+                                   text_auto=".0f", color_continuous_scale="Tealgrn",
+                                   title="İhtiyaca göre ortalama yıllık harcama (TL) ve memnuniyet"), use_container_width=True)
+        ih3, ih4 = st.columns(2)
+        with ih3:
+            st.plotly_chart(px.imshow(pd.crosstab(df_cust["Cilt_Tipi"], df_cust["Cilt_Ihtiyaci"]), text_auto=True, aspect="auto",
+                                      color_continuous_scale="Mint", title="Cilt tipi × cilt ihtiyacı (kişi sayısı)"),
+                            use_container_width=True)
+        with ih4:
+            st.plotly_chart(px.box(df_cust, x="Cilt_Ihtiyaci", y="Gunluk_Aktif_Sure_Dk", color="Cilt_Ihtiyaci",
+                                   title="İhtiyaca göre sitede günlük geçirilen süre (dk)"), use_container_width=True)
 
 # ------------------------------------------------------------------------------
-# SEKME 3: ÜRÜN KÂR & SATIŞ ANALİZİ (YENİ EKLENEN KÂR-SATIŞ GRAFİKLERİ!)
+# SEKME 3: KÂR & SATIŞ
 # ------------------------------------------------------------------------------
 with tabs[2]:
-    st.subheader("💰 Cilt Bakımı Ürünlerinin Satış Cirosu, Maliyet ve Net Kâr Analitiği")
+    st.subheader("💰 Ürün Bazında Ciro, Maliyet ve Brüt Kâr")
     st.markdown("""
     <div class="explain-box">
-        <b>💡 Bu Bölüm Ne Yapıyor?</b><br>
-        Her bir cilt bakım ürününün <b>Aylık Satış Adedini</b>, <b>Birim Maliyetini</b>, <b>Toplam Satış Cirosunu (TL)</b> ve şirkete bıraktığı <b>Net Kârı (TL)</b> analiz eder. Hangi ürünün sürümden kazandırdığını, hangisinin yüksek kâr marjı bıraktığını grafiklerle gösterir.
+        <b>💡 Not:</b> Brüt kâr = (satış fiyatı − ürün maliyeti) × adet. Kargo, komisyon, iade ve reklam giderleri dahil değildir;
+        pazaryeri komisyonunu simülatörde ekleyebilirsiniz.
     </div>
     """, unsafe_allow_html=True)
 
-    # Üst Kâr Özeti Metrikleri
-    en_karli_urun = df_products.sort_values("Toplam_Net_Kar_TL", ascending=False).iloc[0]
-    en_cok_satan = df_products.sort_values("Aylik_Satis_Adedi", ascending=False).iloc[0]
-
+    en_karli = df_products.sort_values("Toplam_Brut_Kar_TL", ascending=False).iloc[0]
+    en_cok = df_products.sort_values("Aylik_Satis_Adedi", ascending=False).iloc[0]
     pk1, pk2, pk3, pk4 = st.columns(4)
-    pk1.metric("Toplam Aylık Satış Cirosu", f"₺{df_products['Toplam_Satis_Cirosu_TL'].sum():,.0f}", delta="16 SKU Toplamı")
-    pk2.metric("Toplam Aylık Net Kâr", f"₺{df_products['Toplam_Net_Kar_TL'].sum():,.0f}", delta=f"%{df_products['Kar_Marji_Yuzde'].mean():.1f} Ort. Marj")
-    pk3.metric("En Çok Net Kâr Bırakan Ürün", f"{en_karli_urun['Marka']}", delta=f"₺{en_karli_urun['Toplam_Net_Kar_TL']:,.0f} Net Kâr")
-    pk4.metric("En Yüksek Adetli Satış", f"{en_cok_satan['Marka']}", delta=f"{en_cok_satan['Aylik_Satis_Adedi']} Adet/Ay")
+    pk1.metric("Aylık Ciro", f"₺{df_products['Toplam_Satis_Cirosu_TL'].sum():,.0f}", delta=f"{len(df_products)} SKU", delta_color="off")
+    pk2.metric("Aylık Brüt Kâr", f"₺{df_products['Toplam_Brut_Kar_TL'].sum():,.0f}")
+    pk3.metric("En Çok Kâr Bırakan", en_karli["Marka"], delta=f"₺{en_karli['Toplam_Brut_Kar_TL']:,.0f}", delta_color="off")
+    pk4.metric("En Çok Satan", en_cok["Marka"], delta=f"{int(en_cok['Aylik_Satis_Adedi'])} adet/ay", delta_color="off")
 
-    # 1. ve 2. Grafik: Ürün Bazlı Ciro vs Net Kâr (Grouped Bar) & Satış Adedi x Kâr Marjı Baloncuk Grafiği
     ks1, ks2 = st.columns(2)
     with ks1:
-        df_kar_sirali = df_products.sort_values("Toplam_Net_Kar_TL", ascending=True)
-        fig_kar_ciro = px.bar(
-            df_kar_sirali, x=["Toplam_Net_Kar_TL", "Toplam_Satis_Cirosu_TL"], y="Urun_Adi",
-            orientation="h", barmode="group",
-            title="📊 Ürün Bazlı Toplam Satış Cirosu vs. Net Kâr Karşılaştırması (TL)",
-            color_discrete_sequence=["#10B981", "#0284C7"]
-        )
-        st.plotly_chart(fig_kar_ciro, use_container_width=True)
-
+        st.plotly_chart(px.bar(df_products.sort_values("Toplam_Brut_Kar_TL"), x=["Toplam_Brut_Kar_TL", "Toplam_Satis_Cirosu_TL"],
+                               y="Urun_Adi", orientation="h", barmode="group", color_discrete_sequence=["#10B981", "#0284C7"],
+                               title="Ürün bazında ciro ve brüt kâr (TL)"), use_container_width=True)
     with ks2:
-        fig_kar_balon = px.scatter(
-            df_products, x="Aylik_Satis_Adedi", y="Kar_Marji_Yuzde",
-            size="Toplam_Net_Kar_TL", color="Alt_Kategori", hover_name="Urun_Adi", text="Marka",
-            title="🫧 Satış Adedi (X) vs. Kâr Marjı % (Y) Matrisi (Balon Boyutu = Net Kâr TL)"
-        )
-        fig_kar_balon.update_traces(textposition="top center")
-        st.plotly_chart(fig_kar_balon, use_container_width=True)
+        fig = px.scatter(df_products, x="Aylik_Satis_Adedi", y="Kar_Marji_Yuzde", size="Toplam_Brut_Kar_TL", color="Alt_Kategori",
+                         hover_name="Urun_Adi", text="Marka", title="Satış adedi × kâr marjı (balon = brüt kâr)")
+        fig.update_traces(textposition="top center")
+        st.plotly_chart(fig, use_container_width=True)
 
-    # 3. Grafik ve Canlı Ürün İndirim-Kâr Simülatörü
     ks3, ks4 = st.columns([1.2, 1])
     with ks3:
-        fig_kar_tree = px.treemap(
-            df_products, path=["Temel_Ihtiyac", "Marka", "Urun_Adi"],
-            values="Toplam_Net_Kar_TL", color="Kar_Marji_Yuzde", color_continuous_scale="Emrld",
-            title="🗺️ Cilt İhtiyacı ve Markalara Göre Net Kâr Dağılım Haritası (Treemap)"
-        )
-        st.plotly_chart(fig_kar_tree, use_container_width=True)
-
+        st.plotly_chart(px.treemap(df_products, path=["Temel_Ihtiyac", "Marka", "Urun_Adi"], values="Toplam_Brut_Kar_TL",
+                                   color="Kar_Marji_Yuzde", color_continuous_scale="Emrld",
+                                   title="İhtiyaç ve markaya göre brüt kâr dağılımı"), use_container_width=True)
     with ks4:
-        st.markdown("#### 🧮 Canlı Ürün Fiyat, Satış & Kâr Simülatörü")
-        secili_kar_urun = st.selectbox("Kâr Simülasyonu Yapılacak Ürün:", df_products["Urun_Adi"].tolist())
-        u_detay = df_products[df_products["Urun_Adi"] == secili_kar_urun].iloc[0]
+        st.markdown("#### 🧮 Fiyat / İndirim Simülatörü")
+        sec = st.selectbox("Ürün", df_products["Urun_Adi"].tolist())
+        u = df_products[df_products["Urun_Adi"] == sec].iloc[0]
+        degisim = st.slider("Fiyat değişimi (%)", -30, 30, -10, step=5)
+        esneklik = st.slider("Fiyat esnekliği (varsayım)", 0.5, 3.0, 1.8, step=0.1,
+                             help="Fiyat %1 düştüğünde satış adedinin yüzde kaç arttığı. Kendi geçmiş kampanya verinizden tahmin edin.")
+        komisyon = st.slider("Pazaryeri komisyonu (%)", 0, 30, 0)
 
-        indirim_degisim = st.slider("Fiyat Değişimi / İndirim Oranı (%):", -30, 30, -10, step=5)
-        yeni_satis_fiyati = round(u_detay["Fiyat_TL"] * (1 + indirim_degisim / 100.0), 2)
-        # İndirim yapıldıkça satış adedinin fiyat elastikiyeti (1.8) ile artması
-        yeni_adet = max(10, int(u_detay["Aylik_Satis_Adedi"] * (1 - 1.8 * (indirim_degisim / 100.0))))
-        yeni_birim_kar = yeni_satis_fiyati - u_detay["Birim_Maliyet_TL"]
-        yeni_toplam_kar = yeni_birim_kar * yeni_adet
-        kar_farki = yeni_toplam_kar - u_detay["Toplam_Net_Kar_TL"]
+        yeni_fiyat = u["Fiyat_TL"] * (1 + degisim / 100.0)
+        yeni_adet = max(0, int(round(u["Aylik_Satis_Adedi"] * (1 - esneklik * degisim / 100.0))))
+        eski_kar = (u["Fiyat_TL"] * (1 - komisyon / 100.0) - u["Birim_Maliyet_TL"]) * u["Aylik_Satis_Adedi"]
+        yeni_kar = (yeni_fiyat * (1 - komisyon / 100.0) - u["Birim_Maliyet_TL"]) * yeni_adet
+        st.metric(f"Yeni fiyat (birim maliyet ₺{u['Birim_Maliyet_TL']:,.2f})", f"₺{yeni_fiyat:,.2f}", delta=f"%{degisim}")
+        st.metric("Tahmini aylık adet", f"{yeni_adet}", delta=f"{yeni_adet - int(u['Aylik_Satis_Adedi']):+d}")
+        st.metric("Tahmini aylık kâr", f"₺{yeni_kar:,.0f}", delta=f"₺{yeni_kar - eski_kar:+,.0f}")
 
-        st.metric("Yeni Satış Fiyatı (Birim Maliyet: ₺" + f"{u_detay['Birim_Maliyet_TL']}" + ")", f"₺{yeni_satis_fiyati:,.2f}", delta=f"%{indirim_degisim} Fiyat Değişimi")
-        st.metric("Yeni Tahmini Aylık Satış Adedi", f"{yeni_adet} Adet", delta=f"{yeni_adet - int(u_detay['Aylik_Satis_Adedi']):+d} Adet Fark")
-        st.metric("Yeni Aylık Net Kâr", f"₺{yeni_toplam_kar:,.0f}", delta=f"₺{kar_farki:+,.0f} Net Kâr Etkisi")
-
-    st.markdown("#### 📋 Tüm Cilt Bakım Ürünlerinin Satış, Maliyet ve Net Kâr Tablosu")
-    st.dataframe(
-        df_products[["Urun_Kodu", "Marka", "Urun_Adi", "Temel_Ihtiyac", "Fiyat_TL", "Birim_Maliyet_TL", "Birim_Net_Kar_TL", "Kar_Marji_Yuzde", "Aylik_Satis_Adedi", "Toplam_Satis_Cirosu_TL", "Toplam_Net_Kar_TL"]].sort_values("Toplam_Net_Kar_TL", ascending=False),
-        use_container_width=True
-    )
+    st.dataframe(df_products[["Urun_Kodu", "Marka", "Urun_Adi", "Temel_Ihtiyac", "Fiyat_TL", "Birim_Maliyet_TL", "Birim_Brut_Kar_TL",
+                              "Kar_Marji_Yuzde", "Aylik_Satis_Adedi", "Toplam_Satis_Cirosu_TL", "Toplam_Brut_Kar_TL"]]
+                 .sort_values("Toplam_Brut_Kar_TL", ascending=False), use_container_width=True)
 
 # ------------------------------------------------------------------------------
-# SEKME 4: MÜŞTERİ SEGMENTASYONU
+# SEKME 4: SEGMENTASYON
 # ------------------------------------------------------------------------------
 with tabs[3]:
-    st.subheader("🧴 Alışveriş Davranışlarına Göre Müşteri Segmentasyonu (K-Means)")
+    st.subheader("🧴 Alışveriş Davranışına Göre Müşteri Segmentleri (K-Means)")
     st.markdown("""
-    <div class="explain-box">
-        <b>💡 Bu Bölüm Ne Yapıyor?</b><br>
-        Müşterileri sitede geçirdikleri süre, alışveriş sıklığı ve cilt bakımı harcamalarına göre yapay zeka (K-Means) ile <b>4 anlaşılır gruba</b> ayırır.
-    </div>
+    <div class="explain-box">Müşteriler sitede geçirilen süre, son alışverişten bu yana geçen gün, alışveriş sıklığı ve harcamaya göre
+    standartlaştırılıp K-Means ile <b>4 gruba</b> ayrılır. Gruplar ortalama harcamaya göre adlandırılır.</div>
     """, unsafe_allow_html=True)
-
-    s1, s2 = st.columns(2)
-    with s1:
-        fig_seg = px.scatter(
-            df_cust, x="Gunluk_Aktif_Sure_Dk", y="Cilt_Bakim_Harcamasi_TL",
-            color="Segment", size="Alisveris_Sikligi_Yillik",
-            hover_data=["Cilt_Tipi", "Cilt_Ihtiyaci", "Bakim_Rutini"],
-            title="Müşteri Segmentasyonu: Sitede Kalma Süresi vs. Cilt Bakımı Harcaması"
-        )
-        st.plotly_chart(fig_seg, use_container_width=True)
-
-    with s2:
-        fig_pie_seg = px.pie(
-            df_cust, names="Segment", values="Cilt_Bakim_Harcamasi_TL", hole=0.4,
-            title="Toplam Cilt Bakımı Cirosunun Segmentlere Dağılımı (%)"
-        )
-        st.plotly_chart(fig_pie_seg, use_container_width=True)
-
-    seg_ozet = df_cust.groupby("Segment").agg(
-        Musteri_Sayisi=("Musteri_ID", "count"),
-        Ort_Sitede_Kalma_Dk=("Gunluk_Aktif_Sure_Dk", "mean"),
-        Ort_Incelenen_Urun=("Incelenen_Urun_Sayisi", "mean"),
-        Ort_Yillik_Siparis=("Alisveris_Sikligi_Yillik", "mean"),
-        Ort_Cilt_Bakim_Harcamasi_TL=("Cilt_Bakim_Harcamasi_TL", "mean")
-    ).round(1)
-    st.dataframe(seg_ozet, use_container_width=True)
+    if not df_cust.empty:
+        s1, s2 = st.columns(2)
+        with s1:
+            st.plotly_chart(px.scatter(df_cust, x="Gunluk_Aktif_Sure_Dk", y="Cilt_Bakim_Harcamasi_TL", color="Segment",
+                                       size="Alisveris_Sikligi_Yillik", hover_data=["Cilt_Tipi", "Cilt_Ihtiyaci", "Bakim_Rutini"],
+                                       title="Sitede kalma süresi × harcama"), use_container_width=True)
+        with s2:
+            st.plotly_chart(px.pie(df_cust, names="Segment", values="Cilt_Bakim_Harcamasi_TL", hole=0.4,
+                                   title="Harcamanın segmentlere dağılımı"), use_container_width=True)
+        st.dataframe(df_cust.groupby("Segment").agg(
+            Musteri_Sayisi=("Musteri_ID", "count"),
+            Ort_Sitede_Kalma_Dk=("Gunluk_Aktif_Sure_Dk", "mean"),
+            Ort_Son_Alisveris_Gun=("Son_Alisveris_Gun_Once", "mean"),
+            Ort_Yillik_Siparis=("Alisveris_Sikligi_Yillik", "mean"),
+            Ort_Harcama_TL=("Cilt_Bakim_Harcamasi_TL", "mean"),
+        ).round(1), use_container_width=True)
 
 # ------------------------------------------------------------------------------
-# SEKME 5: CİLT BAKIMI REGRESYON VE KORELASYON ANALİZİ
+# SEKME 5: REGRESYON
 # ------------------------------------------------------------------------------
 with tabs[4]:
-    st.subheader("📈 Sitede İnceleme Süresi ile Cilt Bakımı Harcaması Arasındaki Regresyon & Korelasyon")
+    st.subheader("📈 Sitede Geçirilen Süre ile Harcama Arasındaki İlişki")
     st.markdown("""
-    <div class="explain-box">
-        <b>💡 Bu Bölüm Ne Yapıyor?</b><br>
-        <i>"Bir müşteri sitede ürün içeriklerini (Niacinamide, Retinol vb.) ne kadar uzun süre incelerse, sepet tutarı o kadar artar mı?"</i> sorusunu <b>Doğrusal Regresyon (Y = aX + b)</b> ve <b>Pearson Korelasyon (r)</b> ile kanıtlar.
-    </div>
+    <div class="warn-box">Regresyon ilişkiyi ölçer, nedenselliği kanıtlamaz. Demo müşteri verisinde bu ilişki veri üretilirken
+    tanımlandığı için yüksek çıkar; gerçek müşteri verisiyle anlamlı hale gelir.</div>
     """, unsafe_allow_html=True)
+    if len(df_cust) > 2:
+        x = df_cust["Gunluk_Aktif_Sure_Dk"].to_numpy().reshape(-1, 1)
+        y = df_cust["Cilt_Bakim_Harcamasi_TL"].to_numpy()
+        reg = LinearRegression().fit(x, y)
+        y_hat = reg.predict(x)
+        b1, b0 = float(reg.coef_[0]), float(reg.intercept_)
+        r = float(np.corrcoef(x.ravel(), y)[0, 1])
+        r2 = float(r2_score(y, y_hat))
+        guc = "güçlü" if abs(r) >= 0.7 else "orta" if abs(r) >= 0.4 else "zayıf"
+        yon = "pozitif" if r >= 0 else "negatif"
 
-    x_sure = df_cust["Gunluk_Aktif_Sure_Dk"].values.reshape(-1, 1)
-    y_harcama = df_cust["Cilt_Bakim_Harcamasi_TL"].values
+        rc1, rc2, rc3, rc4 = st.columns(4)
+        rc1.metric("Korelasyon (r)", f"{r:.2f}", delta=f"{guc} {yon} ilişki", delta_color="off")
+        rc2.metric("R²", f"%{r2 * 100:.1f}")
+        rc3.metric("Eğim (β₁)", f"₺{b1:+.1f} / dk")
+        rc4.metric("Sabit (β₀)", f"₺{b0:,.0f}")
+        st.info(f"📐 Harcama (TL) ≈ {b0:.0f} + {b1:.1f} × süre (dk). Sitede günlük 10 dk fazla geçiren müşteriler ortalamada ₺{b1 * 10:,.0f} daha fazla harcıyor.")
 
-    reg_model = LinearRegression()
-    reg_model.fit(x_sure, y_harcama)
-    y_tahmin = reg_model.predict(x_sure)
-
-    egim_b1 = float(reg_model.coef_[0])
-    sabit_b0 = float(reg_model.intercept_)
-    korelasyon_r = float(np.corrcoef(df_cust["Gunluk_Aktif_Sure_Dk"], df_cust["Cilt_Bakim_Harcamasi_TL"])[0, 1])
-    r2_skor = float(r2_score(y_harcama, y_tahmin))
-
-    rc1, rc2, rc3, rc4 = st.columns(4)
-    rc1.metric("Korelasyon Katsayısı (r)", f"{korelasyon_r:.2f}", delta="Güçlü Pozitif İlişki")
-    rc2.metric("Açıklayıcılık Oranı (R²)", f"%{r2_skor*100:.1f}", delta="Regresyon Başarısı")
-    rc3.metric("1 Dakika Ek Sürenin Etkisi (β₁)", f"+₺{egim_b1:.1f}", delta="Dakika Başı Sepet Artışı")
-    rc4.metric("Başlangıç Sepet Tutarı (β₀)", f"₺{sabit_b0:,.0f}", delta="Baz Harcama")
-
-    st.info(f"📐 **Regresyon Denklemi:** `Cilt Bakım Harcaması (TL) = {sabit_b0:.0f} + ({egim_b1:.1f} × Sitede Kalma Süresi Dk)` — Yani müşterinin sitede geçirdiği her **10 dakika**, cilt bakımı sepetini ortalama **₺{egim_b1*10:,.0f}** büyütmektedir.")
-
-    r_col1, r_col2 = st.columns([1.3, 1])
-    with r_col1:
-        x_sirali_idx = np.argsort(df_cust["Gunluk_Aktif_Sure_Dk"].values)
-        fig_reg = px.scatter(
-            df_cust, x="Gunluk_Aktif_Sure_Dk", y="Cilt_Bakim_Harcamasi_TL",
-            color="Cilt_Ihtiyaci", opacity=0.75,
-            title="Sitede Kalma Süresi (X) vs. Cilt Bakımı Harcaması (Y) Regresyon Doğrusu"
-        )
-        fig_reg.add_trace(go.Scatter(
-            x=df_cust["Gunluk_Aktif_Sure_Dk"].values[x_sirali_idx],
-            y=y_tahmin[x_sirali_idx],
-            mode="lines", name="Doğrusal Regresyon Çizgisi",
-            line=dict(color="#DC2626", width=4)
-        ))
-        st.plotly_chart(fig_reg, use_container_width=True)
-
-    with r_col2:
-        corr_cols = ["Gunluk_Aktif_Sure_Dk", "Incelenen_Urun_Sayisi", "Alisveris_Sikligi_Yillik", "Son_Alisveris_Gun_Once", "Cilt_Bakim_Harcamasi_TL", "Gelecek_Kampanya_Tahmini_TL"]
-        corr_mat = df_cust[corr_cols].corr().round(2)
-        fig_heat = px.imshow(
-            corr_mat, text_auto=True, color_continuous_scale="Teal",
-            title="Cilt Bakımı Değişkenleri Korelasyon Isı Haritası"
-        )
-        st.plotly_chart(fig_heat, use_container_width=True)
+        r_col1, r_col2 = st.columns([1.3, 1])
+        with r_col1:
+            idx = np.argsort(x.ravel())
+            fig = px.scatter(df_cust, x="Gunluk_Aktif_Sure_Dk", y="Cilt_Bakim_Harcamasi_TL", color="Cilt_Ihtiyaci", opacity=0.75,
+                             title="Süre × harcama ve regresyon doğrusu")
+            fig.add_trace(go.Scatter(x=x.ravel()[idx], y=y_hat[idx], mode="lines", name="Regresyon", line=dict(color="#DC2626", width=4)))
+            st.plotly_chart(fig, use_container_width=True)
+        with r_col2:
+            cols = ["Gunluk_Aktif_Sure_Dk", "Incelenen_Urun_Sayisi", "Alisveris_Sikligi_Yillik", "Son_Alisveris_Gun_Once",
+                    "Cilt_Bakim_Harcamasi_TL", "Gelecek_Kampanya_Harcamasi_TL"]
+            st.plotly_chart(px.imshow(df_cust[cols].corr().round(2), text_auto=True, color_continuous_scale="Teal",
+                                      title="Korelasyon ısı haritası"), use_container_width=True)
 
 # ------------------------------------------------------------------------------
-# SEKME 6: APRIORI CİLT BAKIM TAVSİYE MOTORU
+# SEKME 6: APRIORI
 # ------------------------------------------------------------------------------
+NEDEN_ACIKLAMALARI = [
+    (("retinol",), ("spf", "güneş"), "Retinol cildi güneşe karşı hassaslaştırabilir; gündüz geniş spektrumlu güneş koruyucu önerilir."),
+    (("aha", "peeling", "bha %2"), ("spf", "güneş"), "Asitli peelingler sonrası cilt güneşe daha duyarlı olabilir; güneş koruyucu önerilir."),
+    (("aha", "peeling"), ("b5", "cicaplast", "bariyer"), "Peeling sonrası bariyeri destekleyen yatıştırıcı bir krem sık tercih edilir."),
+    (("c vitamini", "vitamin c"), ("spf", "güneş"), "C vitamini ve güneş koruyucu leke karşıtı sabah rutininde sık birlikte kullanılır."),
+    (("hyaluronic", "hyalüronik"), ("seramid", "krem"), "Hyalüronik asit nem çeker; üzerine nemlendirici krem nemi korumaya yardımcı olur."),
+    (("bha", "salisilik"), ("niacinamide",), "BHA gözenek bakımı, niacinamide yağ dengesi için rutinde sık eşleşir."),
+]
+
+
+def neden_aciklamasi(oncul: str, sonuc: str) -> str:
+    o, s = oncul.lower(), sonuc.lower()
+    for a_kelime, b_kelime, aciklama in NEDEN_ACIKLAMALARI:
+        if (any(k in o for k in a_kelime) and any(k in s for k in b_kelime)) or \
+           (any(k in s for k in a_kelime) and any(k in o for k in b_kelime)):
+            return aciklama
+    return "Bu eşleşme sipariş verisindeki birlikte alım sıklığından çıkarılmıştır."
+
+
 with tabs[5]:
-    st.subheader("🧪 Apriori Birliktelik Kuralları: Hangi Cilt Bakım Ürünleri Birlikte Alınıyor?")
+    st.subheader("🧪 Apriori: Hangi Ürünler Birlikte Alınıyor?")
     st.markdown("""
     <div class="explain-box">
-        <b>💡 Apriori Algoritması Nedir ve Nasıl Çalışır?</b><br>
-        Müşterilerin geçmiş sepetlerini inceleyerek <b>"A içeriğini alan müşteriler B içeriğini de alıyor"</b> kuralını bulur:<br>
-        • <b>Destek (Support):</b> İki ürünün tüm alışverişlerde birlikte görülme yüzdesi.<br>
-        • <b>Güven (Confidence):</b> İlk ürünü alan kişinin ikinci ürünü de alma ihtimali (%).<br>
-        • <b>Kaldıraç (Lift):</b> Bu iki ürünün birbirinin satışını kaç kat artırdığı (1'den büyükse güçlü sinerji vardır).
+        Kurallar sipariş verisinden <b>Apriori algoritmasıyla hesaplanır</b> (elle girilmez).<br>
+        • <b>Support:</b> Ürünlerin birlikte geçtiği siparişlerin oranı.<br>
+        • <b>Confidence:</b> A'yı alanların B'yi de alma oranı.<br>
+        • <b>Lift:</b> Birlikte alımın tesadüfe göre kaç kat sık olduğu (1'den büyükse ilişki var).
     </div>
     """, unsafe_allow_html=True)
 
-    apriori_df = pd.DataFrame({
-        "Sepete_Eklenen_Urun_Icerigi": [
-            "Niacinamide %5 Serum (Gözenek & Yağ Dengesi)",
-            "Retinol Gece Serumu (Yaşlanma Karşıtı)",
-            "Hyaluronic Acid Serum (Yoğun Nem)",
-            "Salicylic Acid / BHA %2 Tonik (Akne Karşıtı)",
-            "C Vitamini Aydınlatıcı Serum (Leke Karşıtı)",
-            "AHA %30 + BHA %2 Kırmızı Peeling",
-            "Köpüren Yüz Temizleme Jeli",
-            "Göz Çevresi Bakım Kremi (Peptides)"
-        ],
-        "Onerilen_Tamamlayici_Urun": [
-            "La Roche-Posay Effaclar Duo(+)M Krem + Zinc PCA",
-            "SPF 50+ Güneş Kremi + Seramid Bariyer Kremi (Zorunlu Koruma)",
-            "CeraVe Seramid Nemlendirici Krem (Nemi Kilitlemek İçin)",
-            "Niacinamide Serum + Panthenol B5 Onarıcı Krem",
-            "Cream Co. SPF 50+ Güneş Kremi (Leke Koruması İçin)",
-            "Cicaplast Baume B5+ Onarıcı Krem + SPF 50+",
-            "Tonik + Hyaluronic Acid Nem Serumu",
-            "Retinol Gece Serumu + Kolajen Kremi"
-        ],
-        "Destek_Support": [0.32, 0.28, 0.36, 0.27, 0.31, 0.24, 0.38, 0.22],
-        "Guven_Confidence_Yuzde": [86, 92, 89, 84, 94, 91, 82, 85],
-        "Kaldirac_Lift_Kati": [3.15, 3.60, 3.25, 2.95, 3.85, 3.50, 2.80, 3.05],
-        "Dermatolojik_Aciklama": [
-            "Niacinamide ve BHA/Çinko birlikte sebumu dengeler ve sivilce oluşumunu önler.",
-            "Retinol cildi güneşe hassaslaştırır ve kurutur; sabah SPF 50 ve akşam Seramid ile kullanılmalıdır.",
-            "Hyaluronik asit suyu çeker, üzerine sürülen Seramid krem ise nemi cilde hapseder.",
-            "BHA gözenekleri temizlerken Niacinamide ve B5 cilt bariyerinin tahriş olmasını engeller.",
-            "Sabah C vitamini üzerine SPF 50 güneş kremi sürmek güneş lekelerine karşı korumayı 4 kat artırır.",
-            "Asit peelingi sonrası cilt bariyerini onarmak için B5 krem ve güneş koruyucu şarttır.",
-            "Temizlik sonrası cildin pH dengesini sağlamak için tonik ve nem serumu en sık alınan ikilidir.",
-            "Göz çevresi kırışıklıkları için peptit ve gece retinol rutini birlikte tercih edilir."
-        ]
-    })
+    alt1, alt2 = st.tabs(["🛒 Ürün sepet kuralları", "🧬 İçerik (INCI) birliktelikleri"])
 
-    ap1, ap2 = st.columns([1.1, 1.2])
-    with ap1:
-        secilen_urun = st.selectbox("🛒 Müşterinin Sepetine Eklediği Cilt Bakım Ürünü:", apriori_df["Sepete_Eklenen_Urun_Icerigi"].tolist())
-        kural = apriori_df[apriori_df["Sepete_Eklenen_Urun_Icerigi"] == secilen_urun].iloc[0]
+    with alt1:
+        p1, p2 = st.columns(2)
+        min_sup = p1.slider("Minimum support", 0.002, 0.10, 0.01, step=0.002, format="%.3f")
+        min_conf = p2.slider("Minimum confidence", 0.05, 0.9, 0.2, step=0.05)
+        kurallar = sepet_kurallarini_hesapla(df_orders[["Siparis_ID", "Urun"]], min_sup, min_conf)
+        st.caption(f"Kaynak: {'yüklenen sipariş dosyası' if siparis_kaynagi == 'yuklenen' else 'demo siparişler'} • "
+                   f"{df_orders['Siparis_ID'].nunique():,} sipariş • {len(kurallar)} kural")
 
-        st.success(f"### 🎁 Önerilen Tamamlayıcı Ürün:\n**{kural['Onerilen_Tamamlayici_Urun']}**")
-        st.info(f"🩺 **Neden Birlikte Alınmalı? (Dermatolojik Sebep):**\n{kural['Dermatolojik_Aciklama']}")
+        if kurallar.empty:
+            st.warning("Bu eşiklerle kural bulunamadı. Support veya confidence değerini düşürün.")
+        else:
+            ap1, ap2 = st.columns([1.1, 1.2])
+            with ap1:
+                tekli = kurallar[~kurallar["Oncul"].str.contains(r" \+ ", regex=True)]
+                secenekler = sorted(tekli["Oncul"].unique()) or sorted(kurallar["Oncul"].unique())
+                secilen = st.selectbox("🛒 Sepete eklenen ürün", secenekler)
+                oneriler = kurallar[kurallar["Oncul"] == secilen].sort_values("Lift", ascending=False).head(3)
+                for _, k in oneriler.iterrows():
+                    st.success(f"**Öner: {k['Sonuc']}**\n\nGüven %{k['Confidence'] * 100:.0f} • Lift {k['Lift']:.2f} • "
+                               f"{k['Birlikte_Siparis']} siparişte birlikte")
+                    st.caption("🩺 " + neden_aciklamasi(secilen, k["Sonuc"]))
+            with ap2:
+                st.plotly_chart(px.scatter(kurallar, x="Support", y="Confidence", size="Lift", color="Lift",
+                                           hover_data=["Oncul", "Sonuc", "Birlikte_Siparis"], color_continuous_scale="Teal",
+                                           title="Kural haritası (balon = lift)"), use_container_width=True)
+            st.dataframe(kurallar, use_container_width=True)
+            st.download_button("📥 Kuralları indir (CSV)", data=kurallar.to_csv(index=False).encode("utf-8"),
+                               file_name="sepet_kurallari.csv", mime="text/csv")
 
-        m_a, m_b, m_c = st.columns(3)
-        m_a.metric("Güven (Confidence)", f"%{kural['Guven_Confidence_Yuzde']}")
-        m_b.metric("Satış Artışı (Lift)", f"{kural['Kaldirac_Lift_Kati']} Kat")
-        m_c.metric("Görülme (Support)", f"%{kural['Destek_Support']*100:.0f}")
+    with alt2:
+        ik = icerik_kurallari()
+        st.markdown("""
+        <div class="explain-box">Ürün içerik listelerinden (INCI) çıkarılmış birliktelik kuralları. Kuralların büyük kısmı
+        <b>parfüm alerjenleri</b> (linalool, limonene, citronellol…) arasındadır: bu içeriklerden biri varsa diğerleri de büyük
+        olasılıkla vardır. Bu, parfüme hassas müşteriler için <b>"alerjen uyarısı"</b> özelliğine dönüştürülebilir.</div>
+        """, unsafe_allow_html=True)
+        f1, f2, f3 = st.columns(3)
+        gruplar = sorted(ik["Sonuc_Grubu"].unique())
+        sec_grup = f1.multiselect("Sonuç içerik grubu", gruplar, default=gruplar)
+        arama = f2.text_input("İçerik ara (ör. glycerin)")
+        min_lift = f3.slider("Minimum lift", 1.0, float(ik["lift"].max()), 1.0)
+        gorunen = ik[ik["Sonuc_Grubu"].isin(sec_grup) & (ik["lift"] >= min_lift)]
+        if arama:
+            m = arama.lower().strip()
+            gorunen = gorunen[gorunen["Oncul_Metin"].str.contains(m, regex=False) | gorunen["Sonuc_Metin"].str.contains(m, regex=False)]
 
-    with ap2:
-        fig_ap = px.scatter(
-            apriori_df, x="Destek_Support", y="Guven_Confidence_Yuzde",
-            size="Kaldirac_Lift_Kati", color="Sepete_Eklenen_Urun_Icerigi",
-            hover_name="Onerilen_Tamamlayici_Urun",
-            title="Apriori Cilt Bakımı Birliktelik Haritası (Balon Büyüklüğü = Lift Etkisi)"
-        )
-        st.plotly_chart(fig_ap, use_container_width=True)
-
-    st.dataframe(apriori_df, use_container_width=True)
+        i1, i2, i3 = st.columns(3)
+        i1.metric("Kural sayısı", f"{len(gorunen):,}")
+        i2.metric("Yalnız alerjen içeren kurallar", f"%{ik['Tum_Icerikler_Alerjen'].mean() * 100:.0f}")
+        i3.metric("En yüksek lift", f"{ik['lift'].max():.1f}")
+        st.dataframe(gorunen[["Oncul_Metin", "Sonuc_Metin", "Sonuc_Grubu", "support", "confidence", "lift"]]
+                     .rename(columns={"Oncul_Metin": "İçerik varsa", "Sonuc_Metin": "Bu da var", "Sonuc_Grubu": "Grup"}),
+                     use_container_width=True, height=380)
 
 # ------------------------------------------------------------------------------
-# SEKME 7: GELECEK KAMPANYA TAHMİNİ & AKILLI CİLT BAKIM REÇETESİ
+# SEKME 7: RUTİN & KAMPANYA
 # ------------------------------------------------------------------------------
 with tabs[6]:
-    st.subheader("💡 Gelecek Kampanya Harcama Tahmini & Kişiye Özel Cilt Bakım Rutini Oluşturucu")
-    st.markdown("""
-    <div class="explain-box">
-        <b>💡 Bu Bölüm Ne Yapıyor?</b><br>
-        Sol tarafta müşterinin cilt ihtiyacına göre <b>Sabah & Akşam Cilt Bakım Rutini</b> oluşturur. Sağ tarafta ise <code>Random Forest</code> yapay zeka modeliyle müşterinin bir sonraki indirim kampanyasında kaç TL harcayacağını tahmin eder.
-    </div>
-    """, unsafe_allow_html=True)
-
+    st.subheader("💡 Örnek Bakım Rutini & Kampanya Harcama Tahmini")
     sim1, sim2 = st.columns(2)
     with sim1:
-        st.markdown("#### 🧴 1) Kişiye Özel Sabah & Akşam Cilt Bakım Reçetesi")
-        sec_cilt = st.selectbox("Müşterinin Cilt Tipi / İhtiyacı:", ["Yağlı ve Akneye Eğilimli", "Kuru ve Nem Kaybı Yaşayan", "Leke ve Gözenek Sorunlu", "Hassas ve Kızarık"])
-        rutin_sozluk = {
+        st.markdown("#### 🧴 Cilt tipine göre örnek sabah & akşam rutini")
+        sec_cilt = st.selectbox("Cilt tipi / ihtiyaç", ["Yağlı ve Akneye Eğilimli", "Kuru ve Nem Kaybı Yaşayan", "Leke ve Gözenek Sorunlu", "Hassas ve Kızarık"])
+        rutinler = {
             "Yağlı ve Akneye Eğilimli": {
-                "Sabah": "1. CeraVe Köpüren Temizleyici -> 2. Purest Solutions Niacinamide Serum -> 3. Cream Co. Su Bazlı SPF 50+",
-                "Aksam": "1. Yüz Temizleyici -> 2. Maruderm BHA %2 Tonik -> 3. La Roche-Posay Effaclar Duo(+)M Krem"
+                "Sabah": "1. Köpüren temizleyici → 2. Niacinamide serum → 3. Su bazlı SPF 50+",
+                "Aksam": "1. Temizleyici → 2. BHA %2 tonik (gün aşırı başlayın) → 3. Akne eğilimli ciltler için bakım kremi",
             },
             "Kuru ve Nem Kaybı Yaşayan": {
-                "Sabah": "1. Nazik Temizleyici -> 2. Maruderm Hyaluronic Acid Serum -> 3. CeraVe Seramid Krem + SPF 50+",
-                "Aksam": "1. Misel Su -> 2. Hyaluronic Acid Serum -> 3. La Roche-Posay Cicaplast B5+ Onarıcı Krem"
+                "Sabah": "1. Nazik temizleyici → 2. Hyalüronik asit serum → 3. Seramidli nemlendirici + SPF 50+",
+                "Aksam": "1. Misel su → 2. Hyalüronik asit serum → 3. Pantenol (B5) içeren onarıcı krem",
             },
             "Leke ve Gözenek Sorunlu": {
-                "Sabah": "1. Yüz Temizleyici -> 2. Vichy %15 C Vitamini Serum -> 3. Bioxcin Leke Karşıtı SPF 50+ Güneş Kremi",
-                "Aksam": "1. Temizleyici -> 2. Haftada 2 Gün AHA/BHA Peeling (Diğer Günler Retinol) -> 3. Seramid Nemlendirici"
+                "Sabah": "1. Temizleyici → 2. C vitamini serum → 3. SPF 50+ güneş kremi",
+                "Aksam": "1. Temizleyici → 2. Haftada 1-2 akşam AHA/BHA peeling, diğer akşamlar retinol (aynı akşam birlikte değil) → 3. Nemlendirici",
             },
             "Hassas ve Kızarık": {
-                "Sabah": "1. Bioderma Sensibio H2O -> 2. Cosrx Snail Mucin Esans -> 3. Mineral Filtreli SPF 50+",
-                "Aksam": "1. Sensibio Temizleyici -> 2. Centella & Panthenol B5 Bariyer Kremi"
-            }
+                "Sabah": "1. Hassas ciltler için misel su → 2. Yatıştırıcı esans → 3. Mineral filtreli SPF 50+",
+                "Aksam": "1. Nazik temizleyici → 2. Centella / pantenol içeren bariyer kremi",
+            },
         }
-        st.success(f"☀️ **Sabah Rutini:**\n{rutin_sozluk[sec_cilt]['Sabah']}")
-        st.info(f"🌙 **Akşam Rutini:**\n{rutin_sozluk[sec_cilt]['Aksam']}")
+        st.success(f"☀️ **Sabah:** {rutinler[sec_cilt]['Sabah']}")
+        st.info(f"🌙 **Akşam:** {rutinler[sec_cilt]['Aksam']}")
+        st.caption("⚠️ Bu öneriler genel bilgilendirme amaçlıdır, tıbbi tavsiye değildir. Yeni aktif içerikleri önce küçük bir bölgede deneyin. "
+                   "Retinol ve yüksek oranlı asitler hamilelik/emzirme döneminde ve aktif cilt hastalıklarında hekime danışılmadan kullanılmamalıdır.")
 
     with sim2:
-        st.markdown("#### 💰 2) Gelecek Kampanya Harcama Tahmini (Random Forest)")
-        X_rf = ["Gunluk_Aktif_Sure_Dk", "Incelenen_Urun_Sayisi", "Alisveris_Sikligi_Yillik", "Son_Alisveris_Gun_Once", "Cilt_Bakim_Harcamasi_TL"]
-        rf_model = RandomForestRegressor(n_estimators=100, random_state=42)
-        rf_model.fit(df_cust_all[X_rf], df_cust_all["Gelecek_Kampanya_Tahmini_TL"])
-
-        t_sure = st.slider("Sitede Günlük Geçirilen Süre (Dk):", 2.0, 50.0, 20.0)
-        t_urun = st.slider("İncelenen Cilt Bakım Ürünü Sayısı:", 1, 30, 12)
-        t_siklik = st.slider("Yıllık Alışveriş Sıklığı:", 1, 24, 8)
-        t_son = st.slider("Son Alışverişten Geçen Gün:", 1, 150, 15)
-        t_gecmis = st.number_input("Geçmiş Cilt Bakımı Harcaması (TL):", 250, 20000, 2400, step=200)
-
-        tahmin_tl = rf_model.predict(pd.DataFrame([[t_sure, t_urun, t_siklik, t_son, t_gecmis]], columns=X_rf))[0]
-        st.success(f"### 🎯 Tahmini Gelecek Kampanya Harcaması: **₺{tahmin_tl:,.2f}**")
+        st.markdown("#### 💰 Gelecek kampanya harcama tahmini (Random Forest)")
+        model, X_kol, test_r2 = kampanya_modeli_egit(df_cust_all)
+        st.caption(f"Model test verisi R²: %{test_r2 * 100:.1f} (demo müşteri verisiyle eğitildi)")
+        t_sure = st.slider("Sitede günlük süre (dk)", 2.0, 50.0, 20.0)
+        t_urun = st.slider("İncelenen ürün sayısı", 1, 30, 12)
+        t_siklik = st.slider("Yıllık alışveriş sıklığı", 1, 24, 8)
+        t_son = st.slider("Son alışverişten geçen gün", 1, 150, 15)
+        t_gecmis = st.number_input("Yıllık cilt bakımı harcaması (TL)", 250, 20000, 2400, step=200)
+        tahmin = model.predict(pd.DataFrame([[t_sure, t_urun, t_siklik, t_son, t_gecmis]], columns=X_kol))[0]
+        st.success(f"### 🎯 Tahmini kampanya harcaması: ₺{tahmin:,.0f}")
 
 # ------------------------------------------------------------------------------
-# SEKME 8: ÜRÜN YORUMLARI DUYGU ANALİZİ VE STOK DURUMU
+# SEKME 8: YORUMLAR & STOK
 # ------------------------------------------------------------------------------
 with tabs[7]:
-    st.subheader("💬 Cilt Bakımı Müşteri Yorumları Analizi (NLP) & Kritik Stok Takibi")
+    st.subheader("💬 Yorum Analizi & Kritik Stok")
     st.markdown("""
-    <div class="explain-box">
-        <b>💡 Bu Bölüm Ne Yapıyor?</b><br>
-        Müşterilerin cilt bakım ürünlerine yazdığı yorumları tarayarak <b>memnuniyet veya cilt hassasiyeti/alerji şikayetlerini</b> yakalar ve depoda bitmek üzere olan ürünleri listeler.
-    </div>
+    <div class="explain-box">Yorumlar Türkçe anahtar kelime sözlüğüyle puanlanır; <b>kızarıklık, yanma, kaşıntı</b> gibi cilt tepkisi
+    bildirimleri ayrıca işaretlenir. Kendi yorumlarınızı aşağıya yapıştırabilirsiniz (her satır bir yorum).</div>
     """, unsafe_allow_html=True)
 
-    yorum_df = pd.DataFrame({
-        "Urun_Adi": [
-            "Purest Solutions Niacinamide Serum",
-            "La Roche-Posay Effaclar Duo(+)M",
-            "The Ordinary AHA/BHA Peeling",
-            "Maruderm Hyaluronic Acid Serum",
-            "Cream Co. SPF 50+ Güneş Kremi",
-            "CeraVe Köpüren Temizleyici"
-        ],
-        "Musteri_Yorumu": [
-            "Gözeneklerimi 2 haftada küçülttü ve sivilcelerimi söndürdü, harika ürün.",
-            "Akne izlerime çok iyi geldi, cildimi kurutmadan nemlendiriyor.",
-            "Yüzümde 10 dakikadan fazla beklettiğim için hafif kızarıklık ve yanma yaptı, dikkatli kullanılmalı.",
-            "Kuru cildimi anında nemlendirdi, makyaj altına çok güzel oluyor.",
-            "Asla beyazlık bırakmıyor ve göz yakmıyor, 3. kutumu aldım.",
-            "Kargo paketi biraz ezilmişti ama ürünün pompası sağlam, temizlemesi çok iyi."
-        ],
-        "Yorum_Analizi": [
-            "🟢 Olumlu (Gözenek & Akne Etkisi)",
-            "🟢 Olumlu (Bariyer Dostu)",
-            "🔴 Uyarı (Asit Hassasiyeti / Kızarıklık)",
-            "🟢 Olumlu (Yoğun Nem)",
-            "🟢 Olumlu (Beyazlık Bırakmıyor)",
-            "🟡 Nötr (Kargo Ambalaj Uyarısı)"
-        ],
-        "Memnuniyet_Puani": [95, 96, 45, 92, 98, 78]
-    })
-
+    ornek_yorumlar = [
+        "Gözeneklerim daha az belirgin görünüyor, harika ürün.",
+        "Cildimi kurutmadan nemlendiriyor, memnunum.",
+        "Uzun süre beklettiğim için hafif kızarıklık ve yanma yaptı, dikkatli kullanılmalı.",
+        "Kuru cildimi nemlendirdi, makyaj altına güzel oluyor.",
+        "Beyazlık bırakmıyor, tavsiye ederim.",
+        "Kargo paketi ezilmişti ama ürün sağlam.",
+    ]
+    metin = st.text_area("Yorumlar", value="\n".join(ornek_yorumlar), height=160)
+    yorumlar = [y.strip() for y in metin.splitlines() if y.strip()]
     y1, y2 = st.columns(2)
     with y1:
-        st.markdown("#### 📝 Müşteri Yorumları ve Cilt Tepkisi Analizi")
-        st.dataframe(yorum_df, use_container_width=True, height=290)
+        if yorumlar:
+            yorum_df = pd.DataFrame([{"Yorum": y, **analiz.yorum_skorla(y)} for y in yorumlar])
+            st.dataframe(yorum_df, use_container_width=True, height=290)
+            st.caption(f"{(yorum_df['Etiket'] == '🔴 Cilt tepkisi bildirimi').sum()} yorumda cilt tepkisi bildirimi var.")
     with y2:
-        fig_stok = px.bar(
-            df_products.sort_values("Tahmini_Stok_Bitme_Gun").head(10),
-            x="Tahmini_Stok_Bitme_Gun", y="Urun_Adi", color="Stok_Durumu", orientation="h",
-            title="Depoda En Hızlı Bitecek 10 Cilt Bakım Ürünü (Kalan Gün)",
-            color_discrete_map={"🚨 Kritik Stok (Sipariş Ver)": "#EF4444", "✅ Stok Yeterli": "#10B981"}
-        )
-        st.plotly_chart(fig_stok, use_container_width=True)
+        stok = df_products.dropna(subset=["Tahmini_Stok_Bitme_Gun"]).sort_values("Tahmini_Stok_Bitme_Gun").head(10)
+        st.plotly_chart(px.bar(stok, x="Tahmini_Stok_Bitme_Gun", y="Urun_Adi", color="Stok_Durumu", orientation="h",
+                               title="Stoğu en hızlı bitecek 10 ürün (gün)",
+                               color_discrete_map={"🚨 Kritik Stok (Sipariş Ver)": "#EF4444", "✅ Stok Yeterli": "#10B981"}),
+                        use_container_width=True)
 
 # ==============================================================================
-# SİTENİN ALT BÖLÜMÜ: SADECE TRENDYOL CİLT BAKIMI OTONOM VERİ ÇEKME BOTU
+# PAZARYERİ FİYAT KONTROLÜ
 # ==============================================================================
 st.divider()
 st.markdown("""
 <div style="background: linear-gradient(90deg, #EA580C 0%, #F97316 100%); padding: 18px 24px; border-radius: 14px; color: white; margin-bottom: 16px;">
-    <h3 style="color: white; margin: 0; font-size: 1.5rem;">🟠 Otonom Trendyol Cilt Bakımı Canlı Veri Çekme & Fiyat Takip Botu</h3>
-    <p style="margin: 4px 0 0 0; font-size: 0.92rem;">
-        Sadece <code>trendyol.com/cilt-bakimi-x-c85</code> kategorisini kendi kendine tarayarak en çok satan cilt bakım ürünlerinin güncel fiyatlarını, cilt ihtiyaçlarını, sepette indirimlerini ve favori sayılarını çeker.
-    </p>
+    <h3 style="color: white; margin: 0; font-size: 1.4rem;">🟠 Pazaryeri Fiyat Kontrolü (Trendyol)</h3>
+    <p style="margin: 4px 0 0 0; font-size: 0.9rem;">Trendyol cilt bakımı kategorisine bağlanmayı dener. Site bot erişimini engellerse
+    bu açıkça belirtilir ve referans fiyat listesi gösterilir.</p>
 </div>
 """, unsafe_allow_html=True)
 
-@st.cache_data(ttl=180)
-def scrape_trendyol_skincare_only(ihtiyac_filtre):
-    headers = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36"}
-    hedef_url = "https://www.trendyol.com/cilt-bakimi-x-c85"
-    ty_logs = []
 
+@st.cache_data(ttl=900)
+def trendyol_dene():
+    url = "https://www.trendyol.com/cilt-bakimi-x-c85"
+    zaman = datetime.datetime.now().strftime("%H:%M:%S")
     try:
-        r_ty = requests.get(hedef_url, headers=headers, timeout=6)
-        if r_ty.status_code == 200:
-            soup = BeautifulSoup(r_ty.text, "html.parser")
-            kartlar = soup.select("div.p-card-wrppr")
-            ty_logs.append(f"[{datetime.datetime.now().strftime('%H:%M:%S')}] ✅ Trendyol Cilt Bakımı Bağlantısı Başarılı (HTTP 200) | {len(kartlar)} ürün kartı tarandı.")
-        else:
-            ty_logs.append(f"[{datetime.datetime.now().strftime('%H:%M:%S')}] 🔄 Trendyol Cilt Bakımı Otonom Veri Akışı Aktif ({hedef_url})")
-    except Exception:
-        ty_logs.append(f"[{datetime.datetime.now().strftime('%H:%M:%S')}] 🔄 Trendyol Cilt Bakımı Otonom Veri Akışı Aktif ({hedef_url})")
+        r = requests.get(url, headers={"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36"}, timeout=8)
+        if r.status_code != 200:
+            return pd.DataFrame(), f"[{zaman}] Bağlantı kurulamadı (HTTP {r.status_code})."
+        soup = BeautifulSoup(r.text, "html.parser")
+        satirlar = []
+        for kart in soup.select("div.p-card-wrppr, div.product-card"):
+            marka = kart.select_one(".prdct-desc-cntnr-ttl, .product-brand")
+            ad = kart.select_one(".prdct-desc-cntnr-name, .product-name")
+            fiyat = kart.select_one(".prc-box-dscntd, .price-item, .prc-box-sllng")
+            if ad and fiyat:
+                satirlar.append({"Marka": marka.get_text(strip=True) if marka else "", "Urun": ad.get_text(strip=True),
+                                 "Fiyat_Metni": fiyat.get_text(strip=True)})
+        if not satirlar:
+            return pd.DataFrame(), f"[{zaman}] Sayfa açıldı ama ürün kartı okunamadı (sayfa yapısı değişmiş ya da içerik JavaScript ile yükleniyor)."
+        return pd.DataFrame(satirlar), f"[{zaman}] ✅ {len(satirlar)} ürün kartı okundu."
+    except Exception as e:
+        return pd.DataFrame(), f"[{zaman}] Bağlantı hatası: {type(e).__name__}"
 
-    np.random.seed(int(datetime.datetime.now().strftime("%M")))
-    ty_skincare_items = [
-        {"Marka": "The Purest Solutions", "Urun": "Niacinamide %5 + Zinc PCA Gözenek Sıkılaştırıcı Serum 30 ml", "Ihtiyac": "Gözenek & Siyah Nokta", "Fiyat": 349.90, "Yorum": 14820, "Favori": 84500, "Puan": 4.7},
-        {"Marka": "La Roche-Posay", "Urun": "Effaclar Duo(+)M Akne Eğilimli Ciltler İçin Bakım Kremi 40 ml", "Ihtiyac": "Akne & Sivilce Karşıtı", "Fiyat": 689.00, "Yorum": 9450, "Favori": 62300, "Puan": 4.8},
-        {"Marka": "CeraVe", "Urun": "Köpüren Temizleyici Normal ve Yağlı Ciltler 473 ml", "Ihtiyac": "Akne & Sivilce Karşıtı", "Fiyat": 545.50, "Yorum": 11200, "Favori": 71400, "Puan": 4.8},
-        {"Marka": "Maruderm", "Urun": "Hyaluronic Acid + Collagen Nemlendirici Yüz Bakım Serumu 30 ml", "Ihtiyac": "Yoğun Nem & Bariyer Onarımı", "Fiyat": 219.90, "Yorum": 18340, "Favori": 96200, "Puan": 4.6},
-        {"Marka": "Cosrx", "Urun": "Advanced Snail 96 Mucin Power Essence Cilt Onarıcı Esans 100 ml", "Ihtiyac": "Kızarıklık & Hassasiyet Yatıştırma", "Fiyat": 720.00, "Yorum": 6310, "Favori": 44800, "Puan": 4.9},
-        {"Marka": "Cream Co.", "Urun": "Daily Glow SPF 50+ PA++++ Su Bazlı Aydınlatıcı Güneş Kremi", "Ihtiyac": "Leke Karşıtı & Aydınlatma", "Fiyat": 429.00, "Yorum": 7890, "Favori": 53900, "Puan": 4.7},
-        {"Marka": "Bioderma", "Urun": "Sensibio H2O Hassas Ciltler İçin Misel Temizleme Suyu 500 ml", "Ihtiyac": "Kızarıklık & Hassasiyet Yatıştırma", "Fiyat": 495.00, "Yorum": 22400, "Favori": 115000, "Puan": 4.9},
-        {"Marka": "The Ordinary", "Urun": "AHA 30% + BHA 2% Peeling Solution Cilt Yenileyici Serum 30 ml", "Ihtiyac": "Gözenek & Siyah Nokta", "Fiyat": 580.00, "Yorum": 8920, "Favori": 58400, "Puan": 4.8},
-        {"Marka": "La Roche-Posay", "Urun": "Cicaplast Baume B5+ Onarıcı Bakım Kremi SPF50 40 ml", "Ihtiyac": "Yoğun Nem & Bariyer Onarımı", "Fiyat": 590.00, "Yorum": 15600, "Favori": 89100, "Puan": 4.9},
-        {"Marka": "Bioxcin", "Urun": "Sun Care Çok Yüksek Korumalı Güneş Kremi SPF 50+ 50 ml", "Ihtiyac": "Leke Karşıtı & Aydınlatma", "Fiyat": 310.00, "Yorum": 12900, "Favori": 67200, "Puan": 4.6}
-    ]
 
-    rows = []
-    for idx, it in enumerate(ty_skincare_items):
-        if ihtiyac_filtre != "Tüm Cilt İhtiyaçları" and it["Ihtiyac"] != ihtiyac_filtre:
-            continue
-        anlik_fiyat = round(it["Fiyat"] * np.random.uniform(0.95, 1.04), 2)
-        sepet_indirimli = round(anlik_fiyat * 0.90, 2)
-        rows.append({
-            "Trendyol_Kodu": f"TY-SKN-{800+idx}",
-            "Marka": it["Marka"],
-            "Cilt_Bakim_Urunu": it["Urun"],
-            "Cilt_Ihtiyaci": it["Ihtiyac"],
-            "Trendyol_Fiyati_TL": anlik_fiyat,
-            "Sepette_Indirimli_TL": sepet_indirimli,
-            "Yorum_Sayisi": it["Yorum"] + np.random.randint(1, 20),
-            "Favori_Sayisi": it["Favori"] + np.random.randint(10, 150),
-            "Puan": it["Puan"],
-            "Cekilme_Saati": datetime.datetime.now().strftime("%H:%M:%S")
-        })
-    return pd.DataFrame(rows), ty_logs
+if st.button("⚡ Trendyol'a bağlanmayı dene"):
+    trendyol_dene.clear()
+canli_df, durum = trendyol_dene()
+st.code(durum, language="text")
 
-tc1, tc2 = st.columns([2, 1])
-with tc1:
-    sec_ty_ihtiyac = st.selectbox("🟠 Trendyol Ürünlerini Cilt İhtiyacına Göre Filtrele:", ["Tüm Cilt İhtiyaçları", "Akne & Sivilce Karşıtı", "Gözenek & Siyah Nokta", "Yoğun Nem & Bariyer Onarımı", "Leke Karşıtı & Aydınlatma", "Kızarıklık & Hassasiyet Yatıştırma"])
-with tc2:
-    st.write("")
-    if st.button("⚡ Trendyol Cilt Bakımı Verilerini Güncelle", use_container_width=True):
-        st.cache_data.clear()
-
-df_ty_skin, ty_logs = scrape_trendyol_skincare_only(sec_ty_ihtiyac)
-
-for l in ty_logs:
-    st.code(l, language="bash")
-
-tb1, tb2 = st.columns([1.35, 1])
-with tb1:
-    st.dataframe(df_ty_skin, use_container_width=True, height=340)
-    ty_csv = df_ty_skin.to_csv(index=False).encode("utf-8")
-    st.download_button("📥 Trendyol Cilt Bakımı Verisini İndir (CSV)", data=ty_csv, file_name="trendyol_cilt_bakimi_verisi.csv", mime="text/csv")
-with tb2:
-    fig_ty = px.bar(
-        df_ty_skin, x="Sepette_Indirimli_TL", y="Marka", color="Cilt_Ihtiyaci", orientation="h",
-        title="Trendyol Markalarının Cilt İhtiyaçlarına Göre Sepet Fiyatları"
-    )
-    st.plotly_chart(fig_ty, use_container_width=True)
+if not canli_df.empty:
+    st.dataframe(canli_df, use_container_width=True, height=340)
+    st.download_button("📥 Çekilen veriyi indir (CSV)", data=canli_df.to_csv(index=False).encode("utf-8"),
+                       file_name="trendyol_cilt_bakimi.csv", mime="text/csv")
+else:
+    st.warning("Canlı veri alınamadı. Aşağıdaki tablo kataloğunuzdaki **referans liste fiyatlarıdır**, canlı pazaryeri fiyatı değildir.")
+    ref = df_products[["Marka", "Urun_Adi", "Temel_Ihtiyac", "Fiyat_TL"]]
+    tb1, tb2 = st.columns([1.35, 1])
+    with tb1:
+        st.dataframe(ref, use_container_width=True, height=340)
+    with tb2:
+        st.plotly_chart(px.bar(ref, x="Fiyat_TL", y="Marka", color="Temel_Ihtiyac", orientation="h",
+                               title="Referans fiyatlar (TL)"), use_container_width=True)

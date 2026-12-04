@@ -1,56 +1,76 @@
-# ⚡ NEXUS AI: Enterprise E-Commerce Intelligence & Decision Suite (v7.0)
+# 🧴 DermaAI: Cilt Bakımı Satış, Kâr ve Ürün Tavsiye Analitiği
 
-<div align="center">
+Cilt bakımı ürünü satan e-ticaret mağazaları ve dermokozmetik satıcıları için Streamlit ile hazırlanmış bir analitik paneli. Ürün kataloğunuzu ve sipariş verinizi yüklüyorsunuz. Panel kâr ve stok durumunu, müşteri segmentlerini ve **"bu ürünü alanlar şunu da aldı"** önerilerini (Apriori) çıkarıyor.
 
-[![Python](https://img.shields.io/badge/Python-3.10%2B-blue?style=for-the-badge&logo=python&logoColor=white)](https://www.python.org/)
-[![Streamlit](https://img.shields.io/badge/Streamlit-Cloud-FF4B4B?style=for-the-badge&logo=streamlit&logoColor=white)](https://streamlit.io)
-[![Scikit-Learn](https://img.shields.io/badge/Scikit--Learn-Machine%2520Learning-F7931E?style=for-the-badge&logo=scikit-learn&logoColor=white)](https://scikit-learn.org/)
-[![Plotly](https://img.shields.io/badge/Plotly-Interactive%2520Analytics-3F4F75?style=for-the-badge&logo=plotly&logoColor=white)](https://plotly.com/)
-[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg?style=for-the-badge)](https://opensource.org/licenses/MIT)
+> **Demo modu:** Dosya yüklenmezse uygulama örnek verilerle açılır. Örnek ürün tablosundaki marka adları gerçektir. Satış, maliyet, kâr, sipariş ve müşteri rakamları ise **sentetiktir**: markaların gerçek verisini yansıtmaz.
 
-</div>
+## Ne işe yarar?
 
----
+| Modül | Sağladığı fayda |
+|---|---|
+| 📋 Veri ve ön eleme | Ürün CSV'sini doğrular. Birim maliyet, brüt kâr ve stoğun kaç günde biteceğini hesaplar. Eksik değerleri medyanla doldurur, uç değerleri IQR yöntemiyle sınırlar. |
+| 🎯 Cilt ihtiyaçları | Harcamayı ve memnuniyeti ihtiyaca göre (akne, leke, nem vb.) ayırır. Cilt tipi ile ihtiyacı çapraz tabloda gösterir. |
+| 💰 Kâr ve satış | Ürün bazında ciro ve brüt kâr, kâr marjı haritası. Fiyat esnekliği ve pazaryeri komisyonu ayarlanabilen indirim simülatörü. |
+| 🧴 Segmentasyon | Müşterileri K-Means ile 4 gruba ayırır: yüksek harcayanlar, düzenli alanlar, çok inceleyip az alanlar, kayıp riski olanlar. |
+| 📈 Regresyon | Sitede geçirilen süre ile harcama arasındaki ilişkiyi r, R² ve regresyon doğrusuyla gösterir. |
+| 🧪 **Apriori öneri motoru** | Sipariş verisinden kuralları **gerçekten hesaplar**, eşikler ayarlanabilir. Sepete eklenen ürün için en güçlü 3 tamamlayıcıyı önerir. Ayrıca 1.165 içerik (INCI) birliktelik kuralını gösterir. |
+| 💡 Rutin ve kampanya | Cilt tipine göre örnek sabah/akşam rutini (uyarılarıyla birlikte). Random Forest ile kampanya harcaması tahmini; modelin test R² değeri de gösterilir. |
+| 💬 Yorumlar ve stok | Türkçe yorumları puanlar, kızarıklık, yanma ve kaşıntı gibi **cilt tepkisi bildirimlerini** işaretler. Stoğu kritik seviyedeki ürünleri listeler. |
+| 🟠 Pazaryeri fiyatı | Trendyol'a bağlanmayı dener. Site erişimi engellerse bunu açıkça yazar ve referans fiyatları gösterir. **Sahte canlı veri üretmez.** |
 
-## 💎 Proje Hakkında (About)
-**NEXUS AI**, e-ticaret operasyonlarını uçtan uca optimize etmek amacıyla geliştirilmiş, yapay zeka destekli **Kurumsal Karar Destek ve Veri Mühendisliği Platformudur**. Statik veri setleri yerine dış kaynaklardan ve **Trendyol** alt yapısından otonom veri çeken, gelişmiş veri ön eleme (ETL) adımlarından geçiren ve çok katmanlı makine öğrenmesi modelleri koşturan hibrit bir ekosistemdir.
+## Kendi verinizle kullanım
 
----
+Sol menüden iki CSV yükleyebilirsiniz.
 
-## 🏗️ 12 Devasa Kurumsal Modül & Özellik Seti
+**1. Ürün kataloğu.** Şablonu uygulamadaki "Ürün şablonunu indir" düğmesinden alabilir ya da `veri/demo_urunler.csv` dosyasını kullanabilirsiniz.
 
-1. **🕷️ Canlı Web Scraping & ETL Hattı:** Python `requests` ve `BeautifulSoup` ile e-ticaret sunucularından canlı SKU'ları çeker; medyan ataması (`Imputation`) ve **IQR (Çeyrekler Açıklığı)** yöntemiyle aykırı değerleri (`outliers`) temizler.
-2. **📊 Gelişmiş Görsel Veri Keşfi (EDA):** Pearson Korelasyon Isı Haritası (`Heatmap`), Şehir Bazlı Kemancı Grafikleri (`Violin Plot`) ve Türkiye Hiyerarşik Ciro Haritaları (`Treemap`).
-3. **👥 3 Boyutlu RFM & Radar Segmentasyonu:** Müşterileri site içi aktif süre, sıklık ve harcama metriklerine göre `K-Means` ile kümeleyip 3B uzayda ve 5 boyutlu Radar (Spider) grafiğinde analiz eder.
-4. **🎯 Kampanya Ciro Tahmini:** `Random Forest Regressor` modeli ile müşterilerin gelecek kampanyalarda bırakacağı potansiyel ciroyu (TL) tahmin eden interaktif simülatör.
-5. **📈 Teknoloji & Cilt Bakımı Çapraz Regresyonu:** İki kategori arasındaki doğrusal/polinomiyal regresyon denklemlerini ($Y = \beta_0 + \beta_1 X$), Pearson korelasyonunu ($r$) ve $R^2$ açıklayıcılık oranını matematiksel olarak modeller.
-6. **🧪 Apriori Tavsiye Motoru:** Cilt bakımı bileşenleri (*Niacinamide, Retinol, Hyaluronic Acid vb.*) arasındaki kimyasal ve ticari sinerjiyi **Support, Confidence ve Lift** metrikleriyle çözer.
-7. **💬 NLP Duygu Analizi & Sahte Bot Avcısı:** Müşteri yorumlarını doğal dil işleme ile tarar; `Isolation Forest` denetimsiz anomali tespitiyle şüpheli bot/manipülasyon saldırılarını saptar.
-8. **💸 AI Dinamik Fiyatlandırma:** Fiyat elastikiyeti formülüyle indirim/zam oranlarının net kâra ve satış adetlerine etkisini hesaplayıp maksimum kâr noktasını bulur.
-9. **📦 Akıllı Stok & Tedarik Radarı:** Ürünlerin günlük erime hızına (`Burn Rate`) göre kaç gün sonra tükeneceğini hesaplayıp kritik stok alarmları üretir.
-10. **⚖️ A/B Kampanya Hipotez Testi:** Pazarlama kurgularının dönüşüm oranlarını Z-Testi ve p-value istatistiksel anlamlılık motoruyla test eder.
-11. **⚔️ BuyBox Rakip Fiyat İstihbaratı:** Trendyol, Hepsiburada ve Amazon Türkiye fiyatlarını kıyaslayıp en avantajlı satıcı (BuyBox) stratejisini önerir.
-12. **🤖 AI Reçete Danışmanı & Kohort (Cohort) Retention:** Kullanıcı bütçesine özel sepet reçetesi üretir ve müşteri elde tutma oranlarını üçgen ısı haritasıyla gösterir.
-13. **🟠 Otonom Trendyol Canlı Scraper:** Trendyol DOM yapısını (`div.p-card-wrppr`) tarayan ve hibrit önbellek akışıyla çalışan otonom fiyat takip daemon'u.
+| Kolon | Zorunlu | Açıklama |
+|---|---|---|
+| `Urun_Kodu`, `Marka`, `Urun_Adi` | ✔ | |
+| `Alt_Kategori`, `Temel_Ihtiyac` | ✔ | ör. "Yüz Serumu", "Leke Karşıtı & Aydınlatma" |
+| `Fiyat_TL`, `Maliyet_Orani` | ✔ | Maliyet oranı 0,55 ya da 55 biçiminde girilebilir |
+| `Stok`, `Aylik_Satis_Adedi` | ✔ | |
+| `Ana_Icerik`, `Hedef_Cilt_Tipi`, `Puan`, `Yorum_Sayisi` | – | |
 
----
+**2. Sipariş satırları.** Her satır, bir siparişteki bir ürünü gösterir.
 
-## 🛠️ Kullanılan Teknolojiler & Kütüphaneler
-* **Programming Language:** Python 3.10+
-* **Web Framework:** Streamlit Cloud
-* **Data Manipulation & Analysis:** Pandas, NumPy
-* **Machine Learning:** Scikit-Learn (K-Means, Random Forest, Linear Regression, Isolation Forest)
-* **Web Scraping:** Requests, BeautifulSoup4
-* **Data Visualization:** Plotly (Express & Graph Objects)
+```csv
+Siparis_ID,Urun
+S-1001,Niacinamide %5 Serum
+S-1001,SPF 50+ Güneş Kremi
+S-1002,Retinol Serum
+```
 
----
-
-## 🚀 Yerel Çalıştırma (Quick Start)
-
-Depoyu klonlayın ve bağımlılıkları yükleyin:
+## Kurulum
 
 ```bash
-git clone [https://github.com/KULLANICI_ADINIZ/cilt-bakim-apriori.git](https://github.com/KULLANICI_ADINIZ/cilt-bakim-apriori.git)
+git clone https://github.com/Olgunbaba1235/cilt-bakim-apriori.git
 cd cilt-bakim-apriori
 pip install -r requirements.txt
 streamlit run app.py
+```
+
+Streamlit Community Cloud'a yüklerken ana dosya olarak `app.py` seçilmelidir.
+
+## Proje yapısı
+
+```
+app.py                     Streamlit arayüzü
+analiz.py                  Apriori, içerik kuralı temizliği, demo sipariş üretimi, yorum skoru (arayüzden bağımsız)
+cilt_bakim_kurallari.csv   Ürün içerik listelerinden çıkarılmış INCI birliktelik kuralları
+veri/demo_urunler.csv      Demo ürün kataloğu ve yükleme şablonu
+```
+
+## Sınırlamalar
+
+- Brüt kâra kargo, iade ve reklam giderleri dahil değildir.
+- Fiyat esnekliği bir varsayımdır. En doğru değer, kendi kampanya geçmişinizden çıkarılır.
+- Müşteri modülleri (segment, regresyon, kampanya tahmini) şimdilik demo müşteri verisiyle çalışır.
+- Rutin önerileri genel bilgi niteliğindedir ve tıbbi tavsiye yerine geçmez.
+- Bir siteyi taramadan önce sitenin kullanım koşullarını kontrol edin.
+
+## Ekip
+
+Olgun Dağdelen (proje lideri) · Ahmet Emek · İbrahim Taştekin · Emir Kıdrez
+Danışman: Öğr. Gör. Ümit Bulut
+İletişim: olgundagdelen46@gmail.com
