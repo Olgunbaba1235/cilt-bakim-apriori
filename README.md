@@ -2,7 +2,21 @@
 
 Cilt bakımı ürünü satan e-ticaret mağazaları ve dermokozmetik satıcıları için Streamlit ile hazırlanmış bir analitik paneli. Ürün kataloğunuzu ve sipariş verinizi yüklüyorsunuz. Panel kâr ve stok durumunu, müşteri segmentlerini ve **"bu ürünü alanlar şunu da aldı"** önerilerini (Apriori) çıkarıyor.
 
-> **Demo modu:** Dosya yüklenmezse uygulama örnek verilerle açılır. Örnek ürün tablosundaki marka adları gerçektir. Satış, maliyet, kâr, sipariş ve müşteri rakamları ise **sentetiktir**: markaların gerçek verisini yansıtmaz.
+## İki sayfa
+
+1. **Gerçek müşteri verisi (ana sayfa, `app.py`):** Kaggle'daki [Sephora Products and Skincare Reviews](https://www.kaggle.com/datasets/nadyinky/sephora-products-and-skincare-reviews) veri setindeki gerçek cilt bakımı yorumlarını kullanır. Cilt tipine göre memnuniyet ve cilt tepkisi oranlarını, müşteri segmentlerini ve aynı müşterilerin tercih ettiği ürünlerden çıkan Apriori önerilerini gösterir.
+2. **Kendi verinle analiz (`pages/2_Kendi_Verinle_Analiz.py`):** Mağazanın kendi ürün ve sipariş dosyalarıyla kâr, stok ve sepet analizi yapar.
+
+### Gerçek veriyi hazırlama
+
+```bash
+# Kaggle'dan indirilen klasörde product_info.csv ve reviews_*.csv olmalı
+python sephora_hazirla.py ~/Downloads/sephora
+```
+
+Betik, yorum metinlerini saklamadan özet dosyaları `veri/sephora/` klasörüne yazar. Bu dosyalar repoya eklenip Streamlit Cloud'da kullanılabilir.
+
+> **Kendi verinle analiz sayfasındaki demo modu:** Dosya yüklenmezse uygulama örnek verilerle açılır. Örnek ürün tablosundaki marka adları gerçektir. Satış, maliyet, kâr, sipariş ve müşteri rakamları ise **sentetiktir**: markaların gerçek verisini yansıtmaz.
 
 ## Ne işe yarar?
 
@@ -55,7 +69,9 @@ Streamlit Community Cloud'a yüklerken ana dosya olarak `app.py` seçilmelidir.
 ## Proje yapısı
 
 ```
-app.py                     Streamlit arayüzü
+app.py                     Ana sayfa: gerçek müşteri verisi (Sephora)
+pages/2_Kendi_Verinle_Analiz.py  Mağazanın kendi verisiyle analiz
+sephora_hazirla.py         Kaggle ham verisini özet dosyalara çevirir
 analiz.py                  Apriori, içerik kuralı temizliği, demo sipariş üretimi, yorum skoru (arayüzden bağımsız)
 cilt_bakim_kurallari.csv   Ürün içerik listelerinden çıkarılmış INCI birliktelik kuralları
 veri/demo_urunler.csv      Demo ürün kataloğu ve yükleme şablonu
