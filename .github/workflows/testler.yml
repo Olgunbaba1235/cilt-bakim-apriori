@@ -1,0 +1,47 @@
+name: Testler
+
+on:
+  push:
+    branches: [main, "duzeltme/**"]
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: dermaai
+          POSTGRES_PASSWORD: dermaai
+          POSTGRES_DB: dermaai
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U dermaai" --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      SECRET_KEY: ci-icin-gecici-anahtar-0123456789abcdef0123456789
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - name: Bağımlılıklar
+        run: pip install -r requirements-dev.txt
+      - name: Pytest (SQLite)
+        run: python -m pytest -v
+      - name: Alembic göçü (PostgreSQL)
+        env:
+          DATABASE_URL: postgresql+psycopg://dermaai:dermaai@localhost:5432/dermaai
+        run: |
+          alembic upgrade head
+          alembic check
+      - name: Eski veriyi PostgreSQL'e aktar
+        env:
+          DATABASE_URL: postgresql+psycopg://dermaai:dermaai@localhost:5432/dermaai
+        run: python -m dermaai.cli import-legacy
+      - name: Pytest (PostgreSQL üzerinde servis testleri)
+        env:
+          DATABASE_URL: postgresql+psycopg://dermaai:dermaai@localhost:5432/dermaai
+          DERMAAI_TEST_PG: "1"
+        run: python -m pytest -v tests/test_postgres.py

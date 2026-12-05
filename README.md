@@ -1,63 +1,75 @@
-# 🧴 DermaAI: Trendyol Cilt Bakımı Pazar Analitiği
+# ◆ DermaAI: Beauty Market Intelligence
 
-Trendyol'daki cilt bakımı ürünlerinin gerçek fiyat, puan, talep ve kampanya verisini toplayan, işleyen ve analiz eden bir Streamlit uygulaması. Kapsam yalnız yüz değil: **yüz, göz çevresi, dudak, güneş koruma, vücut, el ve ayak, banyo ve duş, bakım yağları ve bakım setleri**.
+Trendyol kişisel bakım pazarı için B2B pazar istihbaratı platformu. Fiyat, kategori, rakip marka ve ürün fırsatlarını; yüz, göz çevresi, dudak, vücut, güneş koruma, el, ayak, banyo, duş, bakım yağları ve bakım setleri olmak üzere 11 bakım bölgesinde analiz eder.
 
-## Mimari: dört ayrı katman
+> **Veri ilkeleri**
+> - Kaynaklar: Trendyol satıcı API'si (yetkili, satıcının kendi verisi) ve izin verilen Trendyol kamu kategori sayfaları. Sentetik ya da rastgele veri kullanılmaz.
+> - Kamu toplayıcı robots.txt'yi her taramada denetler; izin yoksa ya da erişim engellenirse durur. Varsayılan olarak kapalıdır.
+> - Değerlendirme ve favori sayıları **ilgi göstergesidir, satış değildir**. Gerçek satış yalnız bağlı satıcı hesabının siparişlerinden gelir.
+> - Apriori sonuçları kamu verisinde **ürün özelliği birlikteliğidir**, müşteri sepeti değildir.
+
+## Sayfalar
+
+| # | Sayfa | İçerik |
+|---|---|---|
+| 1 | Genel bakış | Bölge bazında ürün, marka, fiyat, puan, değerlendirme |
+| 2 | Ürün analizi | Arama, ürün fırsat skoru, fiyat anomalileri, takip ve alarm kurma |
+| 3 | Kategori analizi | Alt kategori tablosu, fırsat skoru ve haritası, içerik yaygınlığı, kategori karşılaştırma |
+| 4 | Rakip ve marka analizi | Değerlendirme payı, rakip karşılaştırma, ortak kategorilerde fiyat konumu |
+| 5 | Yapay zeka analiz merkezi | AI danışman, Apriori, K-Means, regresyon (CV metrikleri), anomali, zaman serisi |
+| 6 | Fiyat ve kampanya takibi | Taramalar arası fiyat değişimi, kampanya dağılımı, alarmlar |
+| 7 | Veri toplama merkezi | Kaynaklar, tarama geçmişi, kamu taraması, satıcı API bağlantısı |
+| 8 | Veri işleme ve kalite | Tarama bazında kalite raporu, eksik oranları, hata kayıtları, terfi kararı |
+| 9 | Veri görselleştirme | Pazar haritası, fiyat-puan, fiyat dağılımı |
+| 10 | Raporlama | Excel / PDF rapor, takip listesi |
+| 11 | Kullanıcı ve abonelik | Plan, kullanıcılar, roller |
+
+## Teknoloji
+
+Python · FastAPI · PostgreSQL · SQLAlchemy 2.0 · Alembic · pandas · scikit-learn · Plotly · Streamlit · Docker · pytest
 
 ```
-trendyol_cilt/
-  kategoriler.py     Taranan Trendyol kategorileri ve bölge eşlemesi
-  veri_toplama.py    1) VERİ ÇEKME: kategori sayfalarından ürün JSON'u → veri/ham/*.jsonl
-  veri_isleme.py     2) VERİ İŞLEME: temizlik, içerik/hacim/bölge çıkarımı → veri/islenmis/*.csv
-  analiz.py          3) ANALİZ: kategori özeti, fırsat skoru, Apriori, K-Means, regresyon, fiyat takibi
-  gorsellestirme.py  4) GÖRSELLEŞTİRME: Plotly grafikleri
-  arayuz.py          Streamlit sayfalarının ortak parçaları
-app.py                       Ana sayfa: pazara genel bakış
-pages/1_Kategori_Analizi.py  Bölge ve alt kategori bazında derin analiz
-pages/2_Analiz.py            Fırsat haritası, segmentler, regresyon, Apriori, fiyat takibi
-pages/3_Veri_Toplama.py      Scraper açıklaması, ham taramalar, tarama başlatma
+dermaai/
+  collectors/   robots.py · trendyol_public.py · trendyol_seller.py   → ham veri
+  processing/   normalize.py · units.py · ingredients.py · quality.py  → temizlik, kalite
+  db/           models.py · session.py                               → SQLAlchemy
+  ml/           apriori · segmentation · regression · anomaly · timeseries
+  analytics/    market.py · pricing.py · advisor.py
+  viz/          charts.py · theme.py
+  reports/      builder.py (Excel, PDF)
+  services/     ingestion · dataset · analysis · collection · commercial · accounts · plans · security
+  api/          main.py (FastAPI)
+  ui/           app.py · client.py · common.py · views/
+alembic/  landing/  tests/  docs/  data/legacy/
 ```
 
-## Veri nasıl çekiliyor?
+Ayrıntılar: [docs/MIMARI.md](docs/MIMARI.md) · Kurulum: [docs/KURULUM.md](docs/KURULUM.md) · Kod denetimi: [docs/DENETIM.md](docs/DENETIM.md)
 
-1. Her kategori sayfası `https://www.trendyol.com/<kategori>-x-c<ID>?sst=BEST_SELLER&pi=<sayfa>` adresinden istenir. En çok satan sıralaması reklamsızdır; ürünün listedeki yeri **satış sırası** olarak kullanılır.
-2. Trendyol sayfayı sunucuda oluşturur ve HTML'e `window["__single-search-result__PROPS"]` adlı bir JSON gömer. `veri_toplama.props_ayikla()` bu JSON'u parantez eşleştirerek çıkarır. Tarayıcı ya da JavaScript gerekmez.
-3. Her ürün için şu bilgiler alınır: ad, marka, alt kategori, güncel ve liste fiyatı, ortalama puan, değerlendirme sayısı, favori sayısı, "X+ sipariş" sinyali, cilt tipi, kullanım amacı, ek özellikler (vegan, parfümsüz…), kampanyalar, resmi satıcı ve kargo bilgisi.
-4. Ham veri `veri/ham/<zaman>.jsonl` dosyasına değiştirilmeden yazılır. Her yeni tarama ayrı bir dosyadır, böylece fiyat ve sıra geçmişi birikir.
-
-Kurallar: Yalnız robots.txt'nin izin verdiği kategori sayfaları taranır; arama (`/sr`) ve yorum sayfalarına gidilmez. İstekler arasında 2-4 saniye beklenir. Kişisel veri toplanmaz.
-
-> Trendyol satış adedi yayımlamaz. Talep; değerlendirme sayısı, favori sayısı, sipariş sinyali ve satış sırasıyla ölçülür.
-
-## Çalıştırma
+## Hızlı başlangıç
 
 ```bash
-pip install -r requirements.txt
-
-python -m trendyol_cilt.veri_toplama --sayfa 5   # 8 kategori × 5 sayfa ≈ 1.440 ürün
-python -m trendyol_cilt.veri_isleme              # ham → işlenmiş
-streamlit run app.py
+pip install -r requirements-dev.txt
+cp .env.example .env
+python -m dermaai.cli init-db && python -m dermaai.cli import-legacy
+streamlit run dermaai/ui/app.py
 ```
 
-Repoda 4 Aralık 2026'da yapılmış bir tarama hazır olarak bulunur (8 kategori × 3 sayfa, 864 ürün). Uygulama ilk açılışta bu veriyle çalışır.
+Docker ile: `docker compose up --build` (PostgreSQL, API, arayüz, günlük iş ve landing page).
 
-**Canlı tutmak için:** Toplayıcıyı her gün çalıştırın (Windows Görev Zamanlayıcı ya da cron) ve `veri/` klasörünü repoya gönderin. Streamlit Cloud'daki uygulama yeni veriyi otomatik okur. Trendyol bazı bulut sunucu IP'lerini engelleyebilir; bu yüzden toplayıcıyı kendi bilgisayarınızda çalıştırmak en güvenilir yoldur.
+## Mevcut veri
 
-## Analizler
+`data/legacy/2026-12-04T20-10_trendyol_sst_bestseller.jsonl`, 4 Aralık 2026'da toplanmış 864 ürünlük gerçek bir Trendyol taramasıdır. Bu tarama robots.txt'de yasak olan `sst` parametresiyle alınmıştır. Bu nedenle `legacy_browser_import` kaynağı ve `robots_uyumlu=False` etiketiyle içe aktarılır ve arayüzde uyarıyla gösterilir. Robots uyumlu ilk geçerli tarama terfi edince aktif veri seti otomatik olarak ona geçer. Dosyanın tutulup tutulmayacağı proje sahibinin kararıdır.
 
-| Analiz | Soru |
-|---|---|
-| Kategori özeti ve HHI | Hangi kategoride kaç marka var, pazar ne kadar yoğun, lider markanın payı ne? |
-| Fırsat skoru | Talebi yüksek, memnuniyeti düşük ya da rekabeti az alt kategoriler hangileri? |
-| İçerik yaygınlığı | Niacinamide, retinol, SPF, üre… hangi bölgede ne sıklıkta, hangi fiyat ve puanla? |
-| Apriori | Hangi içerik ve iddialar birlikte sunuluyor? (ör. peptit → hyalüronik asit) |
-| K-Means | Ürünler fiyat, puan ve talebe göre hangi segmentlere ayrılıyor? |
-| Regresyon | Değerlendirme sayısıyla fiyat, puan, kampanya ve resmi satıcı arasındaki ilişki |
-| Fiyat takibi | İki tarama arasında fiyatı düşen ve sırada yükselen ürünler |
+## Testler
+
+```bash
+python -m pytest
+```
+
+Veritabanı, API ve arayüz testleri SQLAlchemy, FastAPI ve Streamlit kurulu değilse atlanır. CI bu testleri tam bağımlılıklarla ve PostgreSQL üzerinde çalıştırır.
 
 ## Ekip
 
-Olgun Dağdelen (proje lideri) · Ahmet Emek · İbrahim Taştekin · Emir Kıdrez
-Danışman: Öğr. Gör. Ümit Bulut · İletişim: olgundagdelen46@gmail.com
+Olgun Dağdelen · Ahmet Emek · İbrahim Taştekin · Emir Kıdrez. Danışman: Öğr. Gör. Ümit Bulut.
 
-`arsiv/` klasöründe projenin önceki sürümüne ait içerik birliktelik kuralları (INCI) saklanmaktadır; uygulama bu dosyayı kullanmaz.
+DermaAI, Trendyol'un resmî bir ürünü değildir ve Trendyol ile bağlantılı değildir.
