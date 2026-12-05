@@ -46,7 +46,7 @@ def _profesyonel(db_ortami, eposta):
 
 # ------------------------------------------------------------------ tenant izolasyonu
 def test_musteri_baskasinin_takip_ve_alarmini_goremez_silemez(api, db_ortami):
-    a, b = _hesap(api, "a@firma-a.com", "A"), _hesap(api, "b@firma-b.com", "B")
+    a, b = _hesap(api, "a@firma-a.com", "Firma A"), _hesap(api, "b@firma-b.com", "Firma B")
     urun = api.get("/urunler", params={"mod": "demo", "limit": 1}, headers=a).json()[0]
     tid = api.post("/takip", json={"tur": "urun", "referans": str(urun["urun_id"])}, headers=a).json()["id"]
     aid = api.post("/alarmlar", json={"urun_id": urun["urun_id"], "kural": "yuzde_dusus", "esik": 10}, headers=a).json()["id"]
@@ -59,7 +59,7 @@ def test_musteri_baskasinin_takip_ve_alarmini_goremez_silemez(api, db_ortami):
 
 
 def test_musteri_baskasinin_kullanicisini_yonetemez(api, db_ortami):
-    a, b = _hesap(api, "a@firma-a.com", "A"), _hesap(api, "b@firma-b.com", "B")
+    a, b = _hesap(api, "a@firma-a.com", "Firma A"), _hesap(api, "b@firma-b.com", "Firma B")
     _profesyonel(db_ortami, "a@firma-a.com")
     assert api.post("/kullanicilar", json={"eposta": "analist@firma-a.com", "sifre": "cok-guclu-parola-2"}, headers=a).status_code == 201
     a_kullanicilar = api.get("/kullanicilar", headers=a).json()
@@ -74,7 +74,7 @@ def test_satis_verisi_ve_senkron_kaydi_izole(api, db_ortami):
     from dermaai.db.models import Kullanici
     from dermaai.services import collection
     from .test_db_services import _SahteSatici
-    a, b = _hesap(api, "a@firma-a.com", "A"), _hesap(api, "b@firma-b.com", "B")
+    a, b = _hesap(api, "a@firma-a.com", "Firma A"), _hesap(api, "b@firma-b.com", "Firma B")
     _profesyonel(db_ortami, "a@firma-a.com")
     with db_ortami.oturum() as s:
         ka = s.scalar(select(Kullanici).where(Kullanici.eposta == "a@firma-a.com"))
@@ -106,7 +106,7 @@ def test_danisman_baska_musterinin_satisini_kullanmaz(db_ortami):
 
 def test_baska_organizasyon_iddiali_jwt_reddedilir(api, db_ortami):
     from dermaai.services.security import token_uret
-    _hesap(api, "a@firma-a.com", "A")
+    _hesap(api, "a@firma-a.com", "Firma A")
     sahte = token_uret(1, 999, "sahip")
     assert api.get("/ben", headers={"Authorization": f"Bearer {sahte}"}).status_code == 401
 
