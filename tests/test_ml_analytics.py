@@ -129,6 +129,14 @@ def test_fiyat_degisimleri():
 def test_danisman_icgoruleri_kanitli(gercek_df):
     liste = advisor.icgoruler(gercek_df, "Tarama #1")
     assert liste and all(i.kanit and i.kaynak == "Tarama #1" for i in liste)
+    assert {i.tur for i in liste} <= {"ilgi", "skor", "pazar"}  # kamu verisinden asla "satis" üretilmez
+
+
+def test_satis_icgorusu_yalniz_satis_verisiyle():
+    assert advisor.satis_icgoruleri(pd.DataFrame(), "x") == []
+    oz = pd.DataFrame({"urun_adi": ["Krem", "Serum"], "adet": [8, 1], "siparis": [6, 1], "ciro": [800.0, 100.0]})
+    liste = advisor.satis_icgoruleri(oz, "Bağlı hesap")
+    assert all(i.tur == "satis" for i in liste) and liste[0].kanit["ciro_payi"] == pytest.approx(0.889, abs=1e-3)
 
 
 def test_danisman_llm_yalniz_kanit_gonderir(gercek_df):
@@ -140,8 +148,8 @@ def test_danisman_llm_yalniz_kanit_gonderir(gercek_df):
 
             class R:
                 def raise_for_status(self): pass
-                def json(self): return {"content": [{"type": "text", "text": "özet"}]}
+                def json(self): return {"content": [{"type": "text", "text": "özet"}], "usage": {"input_tokens": 10, "output_tokens": 5}}
             return R()
-    metin = advisor.llm_ozeti(advisor.icgoruler(gercek_df, "T#1"), "anahtar", "model-x", oturum=O())
-    assert metin == "özet"
-    assert "satış değildir" in gonderilen["json"]["system"] and gonderilen["headers"]["x-api-key"] == "anahtar"
+    metin, kullanim = advisor.llm_ozeti(advisor.icgoruler(gercek_df, "T#1"), "anahtar", "model-x", oturum=O())
+    assert metin == "özet" and kullanim == {"giris": 10, "cikis": 5}
+    assert "satış DEĞİLDİR" in gonderilen["json"]["system"] and gonderilen["headers"]["x-api-key"] == "anahtar"

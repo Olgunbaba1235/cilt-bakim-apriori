@@ -15,6 +15,7 @@ KOK = Path(__file__).resolve().parent.parent
 ESKI = KOK / "data" / "legacy" / "2026-12-04T20-10_trendyol_sst_bestseller.jsonl"
 FIKSTUR = Path(__file__).parent / "fixtures"
 
+os.environ.setdefault("RATE_LIMIT_ENABLED", "false")  # hız sınırı kendi testinde açılır
 os.environ.setdefault("SECRET_KEY", "test-anahtari-yalnizca-testler-icin-0123456789abcdef")
 try:
     from cryptography.fernet import Fernet
@@ -65,3 +66,25 @@ def db_ortami(tmp_path, monkeypatch):
     config.ayarlar.cache_clear()
     dbs.motor.cache_clear()
     dbs._fabrika.cache_clear()
+
+
+def plana_gecir(s, kullanici, plan_kodu: str = "profesyonel"):
+    """Testlerde ücretli planı GERÇEK akışla etkinleştirir: talep → ödeme onayı."""
+    from dermaai.services import billing
+    r = billing.plan_talebi(s, kullanici, plan_kodu)
+    billing.odeme_onayla(s, r["referans"])
+    s.refresh(kullanici.organizasyon)
+
+
+# Dış servisi (Trendyol HTTP, satıcı API, LLM) sahte nesneyle taklit eden testler. Bunlar "gerçek bağımlılık" sayılmaz.
+_SAHTE = ("test_collectors.py::", "test_kamu_taramasi_uctan_uca_sahte_http", "test_satici_senkron", "satis_verisi",
+          "baska_musterinin_satisini", "test_llm_", "test_danisman_llm_yalniz_kanit")
+
+
+def pytest_collection_modifyitems(config, items):
+    for item in items:
+        isim = {m.name for m in item.iter_markers()}
+        if not isim & {"entegrasyon", "guvenlik", "postgres"}:
+            item.add_marker(pytest.mark.birim)
+        if any(p in item.nodeid for p in _SAHTE):
+            item.add_marker(pytest.mark.sahte_dis_servis)

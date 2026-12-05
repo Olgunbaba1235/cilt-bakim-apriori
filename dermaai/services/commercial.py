@@ -21,17 +21,20 @@ def takip_ekle(s: Session, organizasyon_id: int, tur: str, referans: str, etiket
         return mevcut
     org = s.get(Organizasyon, organizasyon_id)
     sayi = s.scalar(select(func.count()).select_from(TakipOgesi).where(TakipOgesi.organizasyon_id == organizasyon_id))
-    plans.limit_kontrol(org.plan_kodu, "takip", sayi)
+    plans.limit_kontrol(org, "takip", sayi)
     o = TakipOgesi(organizasyon_id=organizasyon_id, tur=tur, referans=str(referans), etiket=etiket)
     s.add(o)
     s.flush()
     return o
 
 
-def takip_sil(s: Session, organizasyon_id: int, oge_id: int) -> None:
+def takip_sil(s: Session, organizasyon_id: int, oge_id: int) -> bool:
+    """Yalnız kendi organizasyonunun öğesini siler. Başkasınınkine dokunmaz ve False döner."""
     o = s.get(TakipOgesi, oge_id)
-    if o and o.organizasyon_id == organizasyon_id:
-        s.delete(o)
+    if o is None or o.organizasyon_id != organizasyon_id:
+        return False
+    s.delete(o)
+    return True
 
 
 def takip_listesi(s: Session, organizasyon_id: int) -> pd.DataFrame:
@@ -50,17 +53,19 @@ def alarm_ekle(s: Session, organizasyon_id: int, urun_id: int, kural: str, esik:
     org = s.get(Organizasyon, organizasyon_id)
     sayi = s.scalar(select(func.count()).select_from(FiyatAlarmi).where(FiyatAlarmi.organizasyon_id == organizasyon_id,
                                                                          FiyatAlarmi.aktif.is_(True)))
-    plans.limit_kontrol(org.plan_kodu, "alarm", sayi)
+    plans.limit_kontrol(org, "alarm", sayi)
     a = FiyatAlarmi(organizasyon_id=organizasyon_id, urun_id=urun_id, kural=kural, esik=esik)
     s.add(a)
     s.flush()
     return a
 
 
-def alarm_sil(s: Session, organizasyon_id: int, alarm_id: int) -> None:
+def alarm_sil(s: Session, organizasyon_id: int, alarm_id: int) -> bool:
     a = s.get(FiyatAlarmi, alarm_id)
-    if a and a.organizasyon_id == organizasyon_id:
-        a.aktif = False
+    if a is None or a.organizasyon_id != organizasyon_id:
+        return False
+    a.aktif = False
+    return True
 
 
 def alarmlar(s: Session, organizasyon_id: int) -> pd.DataFrame:
@@ -73,9 +78,10 @@ def alarmlar(s: Session, organizasyon_id: int) -> pd.DataFrame:
 
 def alarmlari_degerlendir(s: Session, tarama: Tarama) -> int:
     """Yeni terfi etmiş tarama için tüm aktif alarmları değerlendirir; tetiklenenleri olay olarak yazar."""
-    if not tarama.terfi:
+    if not tarama.terfi or tarama.karantina:
         return 0
-    onceki = s.scalar(select(Tarama.id).where(Tarama.terfi.is_(True), Tarama.baslangic < tarama.baslangic)
+    onceki = s.scalar(select(Tarama.id).where(Tarama.terfi.is_(True), Tarama.karantina.is_(False),
+                                              Tarama.baslangic < tarama.baslangic)
                       .order_by(Tarama.baslangic.desc()).limit(1))
     sayi = 0
     for a in s.scalars(select(FiyatAlarmi).where(FiyatAlarmi.aktif.is_(True))):

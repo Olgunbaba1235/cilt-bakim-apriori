@@ -1,10 +1,13 @@
-"""Abonelik planları ve limitleri.
+"""Abonelik planları, etkin plan (yetki) hesabı ve limit kontrolleri.
 
-Fiyatlar bilinçli olarak kodda sabitlenmemiştir: PLAN_FIYAT_<KOD> ortam değişkeniyle (aylık TL)
-verilir. Tanımlı değilse arayüzde "Teklif alın" gösterilir.
+Kurallar:
+  * Bir organizasyonun ücretli plan yetkisi YALNIZ onaylanmış bir ödemeyle (services.billing) etkinleşir.
+  * Deneme süresi Starter yetkileri verir. Deneme bittiyse ve ödeme yoksa analiz erişimi kapanır.
+  * Fiyatlar kodda sabit değildir: PLAN_FIYAT_<KOD> ortam değişkenlerinden okunur (aylık, KDV hariç TL).
 """
 from __future__ import annotations
 
+import datetime as dt
 import os
 from dataclasses import dataclass
 
@@ -19,6 +22,7 @@ class Plan:
     bolge_tumu: bool
     pdf_rapor: bool
     ai_danisman: bool
+    llm_aylik: int | None
     satici_api: bool
     api_erisimi: bool
     aciklama: str
@@ -26,15 +30,18 @@ class Plan:
     @property
     def aylik_fiyat(self) -> float | None:
         v = os.getenv(f"PLAN_FIYAT_{self.kod.upper()}")
-        return float(v) if v else None
+        try:
+            return float(v) if v else None
+        except ValueError:
+            return None
 
 
 PLANLAR: dict[str, Plan] = {
-    "baslangic": Plan("baslangic", "Başlangıç", 1, 25, 10, False, False, False, False, False,
-                      "Tek kullanıcı; 3 bakım bölgesi, Excel rapor, temel fiyat takibi."),
-    "profesyonel": Plan("profesyonel", "Profesyonel", 5, 250, 100, True, True, True, True, False,
-                        "Tüm bölgeler, PDF rapor, AI danışman, Trendyol satıcı API bağlantısı."),
-    "kurumsal": Plan("kurumsal", "Kurumsal", None, None, None, True, True, True, True, True,
+    "baslangic": Plan("baslangic", "Starter", 1, 25, 10, False, False, False, 0, False, False,
+                      "Tek kullanıcı, 3 bakım bölgesi, Excel rapor, temel fiyat takibi."),
+    "profesyonel": Plan("profesyonel", "Professional", 5, 250, 100, True, True, True, 300, True, False,
+                        "Tüm bölgeler, PDF rapor, AI danışman, Trendyol satıcı API ile satış analitiği."),
+    "kurumsal": Plan("kurumsal", "Enterprise", None, None, None, True, True, True, 3000, True, True,
                      "Sınırsız kullanıcı ve takip, REST API erişimi, özel kategori kapsamı."),
 }
 BASLANGIC_BOLGE_LIMITI = 3
@@ -44,15 +51,53 @@ class PlanLimitiAsildi(Exception):
     pass
 
 
-def plan(kod: str) -> Plan:
-    return PLANLAR.get(kod, PLANLAR["baslangic"])
+class AbonelikGerekli(PlanLimitiAsildi):
+    pass
 
 
-def limit_kontrol(kod: str, alan: str, mevcut: int) -> None:
-    sinir = getattr(plan(kod), alan)
+def plan(kod: str | None) -> Plan:
+    return PLANLAR.get(kod or "", PLANLAR["baslangic"])
+
+
+def _simdi() -> dt.datetime:
+    return dt.datetime.now(dt.timezone.utc)
+
+
+def _tz(d: dt.datetime | None) -> dt.datetime | None:
+    return d.replace(tzinfo=dt.timezone.utc) if d is not None and d.tzinfo is None else d
+
+
+def etkin_plan_kodu(org) -> str | None:
+    """Organizasyonun şu anki yetki planı. None = erişim yok (deneme bitti, ödeme yok)."""
+    bitis = _tz(org.abonelik_bitis)
+    if org.abonelik_durumu == "aktif" and (bitis is None or bitis > _simdi()):
+        return org.plan_kodu
+    if org.abonelik_durumu == "deneme" and bitis is not None and bitis > _simdi():
+        return "baslangic"
+    return None
+
+
+def etkin(org) -> Plan:
+    kod = etkin_plan_kodu(org)
+    if kod is None:
+        raise AbonelikGerekli("Deneme süreniz sona erdi ya da aktif aboneliğiniz yok. Hesap ayarlarından plan seçin.")
+    return plan(kod)
+
+
+def limit_kontrol(org, alan: str, mevcut: int) -> None:
+    p = etkin(org)
+    sinir = getattr(p, alan)
     if sinir is not None and mevcut >= sinir:
-        raise PlanLimitiAsildi(f"{plan(kod).ad} planında {alan} limiti {sinir}. Planınızı yükseltin.")
+        raise PlanLimitiAsildi(f"{p.ad} planında {alan} limiti {sinir}. Planınızı yükseltin.")
 
 
-def ozellik_var_mi(kod: str, ozellik: str) -> bool:
-    return bool(getattr(plan(kod), ozellik))
+def ozellik_var_mi(org, ozellik: str) -> bool:
+    try:
+        return bool(getattr(etkin(org), ozellik))
+    except AbonelikGerekli:
+        return False
+
+
+def ozellik_gerekli(org, ozellik: str, mesaj: str) -> None:
+    if not ozellik_var_mi(org, ozellik):
+        raise PlanLimitiAsildi(mesaj)

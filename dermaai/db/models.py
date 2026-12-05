@@ -56,6 +56,8 @@ class Tarama(Base):
     kayit_sayisi: Mapped[int] = mapped_column(Integer, default=0)
     tekil_urun: Mapped[int] = mapped_column(Integer, default=0)
     terfi: Mapped[bool] = mapped_column(Boolean, default=False, index=True)
+    # Karantina: veri silinmez ama ticari analizlerde kullanılmaz; yalnız açıkça "Demo" modunda gösterilir.
+    karantina: Mapped[bool] = mapped_column(Boolean, default=False, server_default="0", index=True)
     terfi_gerekceleri: Mapped[list | None] = mapped_column(JSON)
     kalite: Mapped[dict | None] = mapped_column(JSON)
     parametreler: Mapped[dict | None] = mapped_column(JSON)
@@ -197,3 +199,36 @@ class DemoTalebi(Base):
     eposta: Mapped[str] = mapped_column(String(254))
     mesaj: Mapped[str | None] = mapped_column(Text)
     olusturma: Mapped[dt.datetime] = mapped_column(DateTime(timezone=True), default=simdi)
+
+
+# ---------------------------------------------------------------- faturalandırma & LLM kullanımı
+class OdemeTalebi(Base):
+    """Sağlayıcıdan bağımsız ödeme/abonelik talebi. Plan YALNIZ 'odendi' durumuna geçince etkinleşir."""
+    __tablename__ = "payment_requests"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    organizasyon_id: Mapped[int] = mapped_column(ForeignKey("organizations.id", ondelete="CASCADE"), index=True)
+    plan_kodu: Mapped[str] = mapped_column(String(32))
+    saglayici: Mapped[str] = mapped_column(String(32))
+    durum: Mapped[str] = mapped_column(String(16), default="bekliyor")  # bekliyor|odendi|iptal|basarisiz
+    dis_referans: Mapped[str | None] = mapped_column(String(128), unique=True)
+    tutar: Mapped[float | None] = mapped_column(Float)
+    para_birimi: Mapped[str] = mapped_column(String(3), default="TRY")
+    donem_gun: Mapped[int] = mapped_column(Integer, default=30)
+    olusturma: Mapped[dt.datetime] = mapped_column(DateTime(timezone=True), default=simdi)
+    guncelleme: Mapped[dt.datetime | None] = mapped_column(DateTime(timezone=True))
+    talep_eden_id: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+
+
+class LlmKullanim(Base):
+    __tablename__ = "llm_usage"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    organizasyon_id: Mapped[int] = mapped_column(ForeignKey("organizations.id", ondelete="CASCADE"), index=True)
+    kullanici_id: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+    zaman: Mapped[dt.datetime] = mapped_column(DateTime(timezone=True), default=simdi, index=True)
+    model: Mapped[str] = mapped_column(String(64))
+    giris_token: Mapped[int | None] = mapped_column(Integer)
+    cikis_token: Mapped[int | None] = mapped_column(Integer)
+    maliyet_usd: Mapped[float | None] = mapped_column(Float)
+    sure_ms: Mapped[int | None] = mapped_column(Integer)
+    durum: Mapped[str] = mapped_column(String(16))  # basarili|hata|reddedildi
+    hata: Mapped[str | None] = mapped_column(String(300))

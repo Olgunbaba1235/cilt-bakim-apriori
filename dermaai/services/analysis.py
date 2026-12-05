@@ -1,6 +1,13 @@
-"""Analiz servisleri: aktif veri setini okuyup analiz/ML katmanına verir. API ve arayüz bunu çağırır."""
+"""Analiz servisleri: aktif veri setini okuyup analiz/ML katmanına verir. API ve arayüz bunu çağırır.
+
+Veri modu:
+  * "gercek" (varsayılan): terfi etmiş, karantinada olmayan taramalar. Ticari analizler bunu kullanır.
+  * "demo": karantinadaki eski veri. Her çıktı `mod="demo"` olarak işaretlenir ve arayüz DEMO etiketi gösterir.
+"""
 from __future__ import annotations
 
+import logging
+import time
 from dataclasses import dataclass
 
 import pandas as pd
@@ -12,7 +19,9 @@ from ..config import ayarlar
 from ..db.models import Organizasyon, SaticiSiparisSatiri
 from ..ml import anomaly, apriori, regression, segmentation, timeseries
 from ..reports import builder
-from . import dataset, plans
+from . import dataset, llm_usage, plans
+
+log = logging.getLogger(__name__)
 
 
 @dataclass
@@ -43,23 +52,23 @@ class Filtre:
         return df[m]
 
 
-def kaynak_bilgisi(s: Session) -> dict | None:
-    t = dataset.aktif_tarama(s)
+def kaynak_bilgisi(s: Session, mod: str = "gercek") -> dict | None:
+    t = dataset.aktif_tarama(s, mod)
     if t is None:
         return None
     return {"tarama_id": t.id, "kaynak": t.kaynak, "tarih": t.baslangic.strftime("%Y-%m-%d %H:%M") if t.baslangic else None,
-            "robots_uyumlu": t.robots_uyumlu, "kapsama": t.kapsama, "tekil_urun": t.tekil_urun, "notlar": t.notlar,
-            "siralama": (t.parametreler or {}).get("siralama")}
+            "robots_uyumlu": t.robots_uyumlu, "karantina": t.karantina, "mod": mod, "kapsama": t.kapsama,
+            "tekil_urun": t.tekil_urun, "notlar": t.notlar, "siralama": (t.parametreler or {}).get("siralama")}
 
 
-def veri(s: Session, f: Filtre | None = None, organizasyon_id: int | None = None) -> pd.DataFrame:
-    df = dataset.aktif_veri(s)
+def veri(s: Session, f: Filtre | None = None, organizasyon_id: int | None = None, mod: str = "gercek") -> pd.DataFrame:
     f = f or Filtre()
-    if organizasyon_id is not None and not df.empty:
-        org = s.get(Organizasyon, organizasyon_id)
-        if org and not plans.plan(org.plan_kodu).bolge_tumu:
-            secim = f.bolgeler or sorted(df["bolge"].dropna().unique())
-            f.bolgeler = list(secim)[: plans.BASLANGIC_BOLGE_LIMITI]
+    org = s.get(Organizasyon, organizasyon_id) if organizasyon_id is not None else None
+    p = plans.etkin(org) if org is not None else None  # deneme bittiyse AbonelikGerekli
+    df = dataset.aktif_veri(s, mod=mod)
+    if p is not None and not df.empty and not p.bolge_tumu:
+        secim = f.bolgeler or sorted(df["bolge"].dropna().unique())
+        f.bolgeler = list(secim)[: plans.BASLANGIC_BOLGE_LIMITI]
     if not df.empty:
         df = df.assign(fiyat_bandi=market.fiyat_bandi(df))
     return f.uygula(df)
@@ -67,7 +76,8 @@ def veri(s: Session, f: Filtre | None = None, organizasyon_id: int | None = None
 
 def genel_bakis(df: pd.DataFrame) -> dict:
     return {
-        "urun": len(df), "marka": int(df["marka"].nunique()), "alt_kategori": int(df["yaprak_kategori"].nunique()),
+        "urun": len(df), "marka": int(df["marka"].nunique()) if len(df) else 0,
+        "alt_kategori": int(df["yaprak_kategori"].nunique()) if len(df) else 0,
         "toplam_degerlendirme": float(df["puan_sayisi"].sum(min_count=1)) if len(df) else None,
         "medyan_fiyat": float(df["fiyat"].median()) if len(df) else None,
         "agirlikli_puan": market.agirlikli_puan(df) if len(df) else None,
@@ -90,16 +100,16 @@ def marka_analizi(df: pd.DataFrame, rakipler: list[str] | None = None) -> dict:
 
 
 def yz_analizi(s: Session, df: pd.DataFrame, organizasyon_id: int | None = None, favori_dahil: bool = False,
-               min_support: float = 0.01, min_confidence: float = 0.2, k: int | None = None) -> dict:
+               min_support: float = 0.01, min_confidence: float = 0.2, k: int | None = None, mod: str = "gercek") -> dict:
     kur, kmeta = apriori.ozellik_birlikteligi(df, min_support=min_support, min_confidence=min_confidence)
     seg, smeta = segmentation.segmentle(df, k=k)
     sonuc = {
         "apriori": kur, "apriori_meta": kmeta, "segment": seg, "segment_meta": smeta,
         "regresyon": regression.degerlendir(df, favori_dahil=favori_dahil),
         "anomali": anomaly.fiyat_anomalileri(df), "cok_degiskenli_anomali": anomaly.cok_degiskenli(df),
-        "zaman_serisi": timeseries.fiyat_endeksi(dataset.fiyat_gecmisi(s)),
+        "zaman_serisi": timeseries.fiyat_endeksi(dataset.fiyat_gecmisi(s, mod=mod)),
     }
-    if organizasyon_id is not None:
+    if organizasyon_id is not None and mod == "gercek":
         satirlar = satici_satirlari(s, organizasyon_id)
         if not satirlar.empty:
             sonuc["sepet"], sonuc["sepet_meta"] = apriori.sepet_birlikteligi(satirlar, min_support=min_support,
@@ -107,24 +117,43 @@ def yz_analizi(s: Session, df: pd.DataFrame, organizasyon_id: int | None = None,
     return sonuc
 
 
-def danisman(s: Session, df: pd.DataFrame, bolge: str | None = None, llm: bool = False, soru: str | None = None) -> dict:
-    kb = kaynak_bilgisi(s) or {}
-    kaynak = f"Tarama #{kb.get('tarama_id')} · {kb.get('kaynak')} · {kb.get('tarih')}"
-    liste = advisor.icgoruler(df, kaynak, bolge)
-    sonuc = {"icgoruler": liste, "llm": None, "llm_hata": None}
+def danisman(s: Session, df: pd.DataFrame, organizasyon_id: int, kullanici_id: int | None = None, bolge: str | None = None,
+             llm: bool = False, soru: str | None = None, mod: str = "gercek", oturum_http=None) -> dict:
+    """Yalnız (a) ortak pazar verisi ve (b) çağıran organizasyonun KENDİ satıcı verisi kullanılır."""
+    kb = kaynak_bilgisi(s, mod) or {}
+    kaynak = f"Tarama #{kb.get('tarama_id')} · {kb.get('tarih')}" + (" · DEMO" if mod == "demo" else "")
+    liste = advisor.icgoruler(df, kaynak, bolge) if not df.empty else []
+    if mod == "gercek":
+        liste += advisor.satis_icgoruleri(satici_ozeti(s, organizasyon_id), "Bağlı Trendyol satıcı hesabınız")
+    sonuc = {"icgoruler": liste, "llm": None, "llm_hata": None, "mod": mod, "veri_yok": not liste}
+    if not llm:
+        return sonuc
+    if not liste:
+        sonuc["llm_hata"] = "Analiz edilecek veri yok; dil modeli çağrılmadı."
+        return sonuc
     cfg = ayarlar()
-    if llm and cfg.llm_api_anahtari and liste:
-        try:
-            sonuc["llm"] = advisor.llm_ozeti(liste, cfg.llm_api_anahtari, cfg.llm_model, soru=soru)
-        except Exception as e:
-            sonuc["llm_hata"] = f"{type(e).__name__}: {str(e)[:200]}"
-    elif llm:
-        sonuc["llm_hata"] = "ANTHROPIC_API_KEY tanımlı değil; yalnız kural tabanlı içgörüler gösteriliyor."
+    org = s.get(Organizasyon, organizasyon_id)
+    llm_usage.kota_kontrol(s, org)  # plan + aylık kota; aşılırsa PlanLimitiAsildi
+    if not cfg.llm_api_anahtari:
+        sonuc["llm_hata"] = "Dil modeli yapılandırılmamış; yalnız kural tabanlı içgörüler gösteriliyor."
+        llm_usage.kaydet(s, organizasyon_id, kullanici_id, cfg.llm_model, "reddedildi", hata="api anahtarı yok")
+        return sonuc
+    bas = time.monotonic()
+    try:
+        metin, kullanim = advisor.llm_ozeti(liste, cfg.llm_api_anahtari, cfg.llm_model, oturum=oturum_http, soru=soru)
+        llm_usage.kaydet(s, organizasyon_id, kullanici_id, cfg.llm_model, "basarili", kullanim.get("giris"),
+                         kullanim.get("cikis"), int((time.monotonic() - bas) * 1000))
+        sonuc["llm"] = metin
+    except Exception as e:  # yalnız hata türü kaydedilir; mesaj anahtar/müşteri verisi içerebilir
+        log.warning("llm_hatasi", extra={"organizasyon_id": organizasyon_id, "hata_turu": type(e).__name__})
+        llm_usage.kaydet(s, organizasyon_id, kullanici_id, cfg.llm_model, "hata",
+                         sure_ms=int((time.monotonic() - bas) * 1000), hata=type(e).__name__)
+        sonuc["llm_hata"] = "Dil modeli şu an yanıt vermiyor; kural tabanlı içgörüler gösteriliyor."
     return sonuc
 
 
-def fiyat_takibi(s: Session, f: Filtre | None = None) -> dict:
-    g = dataset.fiyat_gecmisi(s)
+def fiyat_takibi(s: Session, f: Filtre | None = None, mod: str = "gercek") -> dict:
+    g = dataset.fiyat_gecmisi(s, mod=mod)
     if f is not None and not g.empty:
         g = f.uygula(g)
     degisim = pricing.fiyat_degisimleri(g)
@@ -141,26 +170,38 @@ def satici_satirlari(s: Session, organizasyon_id: int) -> pd.DataFrame:
     return pd.DataFrame(r.fetchall(), columns=list(r.keys()))
 
 
+IPTAL_DURUMLARI = {"cancelled", "unsupplied", "returned", "undelivered"}
+
+
 def satici_ozeti(s: Session, organizasyon_id: int) -> pd.DataFrame:
-    """GERÇEK satış: yalnız yetkili satıcının kendi sipariş satırlarından. İptal edilenler hariç."""
+    """GERÇEK satış: yalnız bu organizasyonun kendi sipariş satırları. İptal/iade hariç."""
     d = satici_satirlari(s, organizasyon_id)
     if d.empty:
         return d
-    d = d[~d["durum"].fillna("").str.lower().isin({"cancelled", "unsupplied", "returned"})]
+    d = d[~d["durum"].fillna("").str.lower().isin(IPTAL_DURUMLARI)]
     return (d.groupby(["urun_icerik_id", "urun_adi"], dropna=False)
             .agg(siparis=("siparis_no", "nunique"), adet=("adet", "sum"), ciro=("satir_tutari", "sum"))
             .reset_index().sort_values("ciro", ascending=False))
 
 
-def rapor(s: Session, df: pd.DataFrame, bicim: str, kapsam: str, organizasyon_id: int | None = None) -> bytes:
-    kb = kaynak_bilgisi(s) or {}
+def satis_zaman_serisi(s: Session, organizasyon_id: int) -> pd.DataFrame:
+    d = satici_satirlari(s, organizasyon_id)
+    if d.empty or d["siparis_tarihi"].isna().all():
+        return pd.DataFrame(columns=["gun", "siparis", "adet", "ciro"])
+    d = d[~d["durum"].fillna("").str.lower().isin(IPTAL_DURUMLARI)].dropna(subset=["siparis_tarihi"])
+    d["gun"] = pd.to_datetime(d["siparis_tarihi"], utc=True).dt.date
+    return d.groupby("gun").agg(siparis=("siparis_no", "nunique"), adet=("adet", "sum"), ciro=("satir_tutari", "sum")).reset_index()
+
+
+def rapor(s: Session, df: pd.DataFrame, bicim: str, kapsam: str, organizasyon_id: int | None = None, mod: str = "gercek") -> bytes:
+    kb = kaynak_bilgisi(s, mod) or {}
+    if mod == "demo":
+        kapsam = f"DEMO VERİ · {kapsam}"
     if bicim == "xlsx":
         return builder.excel_raporu(df, kb, kapsam)
     if bicim == "pdf":
         if organizasyon_id is not None:
-            org = s.get(Organizasyon, organizasyon_id)
-            if org and not plans.ozellik_var_mi(org.plan_kodu, "pdf_rapor"):
-                raise plans.PlanLimitiAsildi("PDF rapor Profesyonel ve Kurumsal planlarda vardır.")
-        kaynak = f"Tarama #{kb.get('tarama_id')}"
-        return builder.pdf_raporu(df, kb, kapsam, icgoruler=advisor.icgoruler(df, kaynak))
+            plans.ozellik_gerekli(s.get(Organizasyon, organizasyon_id), "pdf_rapor",
+                                  "PDF rapor Professional ve Enterprise planlarda vardır.")
+        return builder.pdf_raporu(df, kb, kapsam, icgoruler=advisor.icgoruler(df, f"Tarama #{kb.get('tarama_id')}"))
     raise ValueError("Biçim xlsx ya da pdf olmalı.")

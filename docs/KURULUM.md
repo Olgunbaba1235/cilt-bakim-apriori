@@ -1,50 +1,29 @@
-# Kurulum
+# Geliştirici kurulumu (SQLite, tek süreç)
 
-## 1. Hızlı başlangıç (SQLite, tek süreç)
+Üretim ve Docker için: [DEPLOYMENT.md](DEPLOYMENT.md)
 
 ```bash
-python -m venv .venv && source .venv/bin/activate      # Windows: .venv\Scripts\activate
+python -m venv .venv && source .venv/bin/activate        # Windows: .venv\Scripts\activate
 pip install -r requirements-dev.txt
-cp .env.example .env                                    # en az SECRET_KEY ve FERNET_KEY doldurun
-# .env içindeki DATABASE_URL satırını silerseniz proje kökünde dermaai.db (SQLite) kullanılır
+export DERMAAI_ENV=development SECRET_KEY=gelistirme-anahtari-en-az-32-karakter-uzunlugunda
+export FERNET_KEY=$(python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())")
 
-python -m dermaai.cli init-db
-python -m dermaai.cli import-legacy                     # 4 Aralık 2026 taramasını etiketli olarak yükler
-streamlit run dermaai/ui/app.py                         # http://localhost:8501 → "Yeni hesap" ile kaydolun
+python -m dermaai.cli init-db          # SQLite: dermaai.db
+python -m dermaai.cli import-legacy    # isteğe bağlı: karantinadaki DEMO veri
+streamlit run dermaai/ui/app.py        # http://localhost:8501 → "Ücretsiz deneme"
+uvicorn dermaai.api.main:app --reload  # http://localhost:8000/docs
 ```
 
-API'yi ayrıca çalıştırmak için `uvicorn dermaai.api.main:app --reload` komutunu kullanın. Belgeler http://localhost:8000/docs adresindedir.
+Arayüzde sol menüdeki **Veri** seçimi "Gerçek veri" ile açılır. Yetkili bir kaynak bağlanana kadar gerçek veri yoktur; boş durum gösterilir. Paneli tanımak için "Demo veri" seçilebilir.
 
-## 2. Docker Compose (PostgreSQL + API + UI + günlük iş + landing)
+## Testler
 
 ```bash
-cp .env.example .env      # SECRET_KEY ve FERNET_KEY doldurun
-docker compose up --build
-docker compose run --rm api python -m dermaai.cli import-legacy
+python -m pytest                       # tümü
+python -m pytest -m birim              # saf Python
+python -m pytest -m entegrasyon        # gerçek SQLAlchemy/FastAPI/Streamlit
+python -m pytest -m guvenlik           # izolasyon, abonelik, webhook, hız sınırı, log maskeleme
+python -m pytest -m sahte_dis_servis   # dış servisi (Trendyol/LLM/satıcı API) taklit eden testler
 ```
 
-| Servis | Adres |
-|---|---|
-| Arayüz | http://localhost:8501 |
-| API | http://localhost:8000/docs |
-| Landing | http://localhost:8080 |
-
-`migrate` servisi `alembic upgrade head` çalıştırır. `worker` her gün `DAILY_UPDATE_HOUR` (UTC) saatinde yetkili kaynakları günceller; yetkili kaynak yoksa hiçbir şey toplamaz.
-
-## 3. Veri kaynaklarını yetkilendirme
-
-**Trendyol satıcı API'si (önerilen):** Profesyonel ya da Kurumsal plandaki bir organizasyonun yöneticisi, Veri Toplama Merkezi sayfasında Satıcı ID, API Key ve API Secret bilgilerini girer. Bu bilgiler satıcı panelinde *Hesap Bilgilerim → Entegrasyon Bilgileri* altında bulunur. Ardından "Son 30 günü senkronize et" seçilir.
-
-**Kamu kategori sayfaları:** Varsayılan olarak kapalıdır. Trendyol'un kullanım koşullarını inceleyip izinli olduğunuza karar verirseniz `.env` dosyasında `TRENDYOL_PUBLIC_COLLECTION_ENABLED=true` yapın. Toplayıcı yine de robots.txt'yi her taramada denetler ve yasak URL'leri istemez.
-
-## 4. Testler
-
-```bash
-python -m pytest            # SQLite üzerinde tüm testler
-```
-
-CI (`.github/workflows/testler.yml`) aynı testleri tam bağımlılıklarla çalıştırır. Ek olarak PostgreSQL'e `alembic upgrade head` uygular, `alembic check` ile göçün modellerle uyumunu doğrular ve eski veriyi aktarıp duman testi yapar.
-
-## 5. Landing page
-
-`landing/index.html` statik bir dosyadır. Demo formunun API'ye gönderilmesi için `<form id="demoForm" data-api="">` özniteliğine API adresini yazın, ör. `data-api="https://api.ornek.com"`. API tarafında da `CORS_ORIGINS` değişkenine landing alan adını ekleyin.
+Gerekli paket kurulu değilse entegrasyon ve güvenlik testleri **atlanır** ("skipped" olarak raporlanır, başarılı sayılmaz). PostgreSQL, Docker Compose uçtan uca ve yedekleme/geri yükleme testleri CI'da çalışır (`.github/workflows/testler.yml`).

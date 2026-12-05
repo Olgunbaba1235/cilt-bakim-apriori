@@ -6,7 +6,10 @@
   sync-seller ORG_ID      Yetkili satıcı API senkronu
   daily                   Yetkili tüm kaynaklar için günlük güncelleme (bir kez)
   worker                  Her gün DAILY_UPDATE_HOUR saatinde `daily` çalıştıran süreç
-  create-account          Organizasyon + sahip kullanıcı oluşturur
+  create-account          Organizasyon + sahip kullanıcı oluşturur (Starter denemesi)
+  payment-requests        Bekleyen ödeme/plan taleplerini listeler
+  confirm-payment REF     Ödeme GERÇEKTEN alındıktan sonra talebi onaylar ve planı etkinleştirir
+  demo-requests           Landing page demo taleplerini listeler (e-postalar maskelenmeden, yalnız terminale)
 """
 from __future__ import annotations
 
@@ -40,7 +43,11 @@ def main(argv=None):
     p = alt.add_parser("create-account")
     p.add_argument("--organizasyon", required=True)
     p.add_argument("--eposta", required=True)
-    p.add_argument("--plan", default="baslangic")
+    alt.add_parser("payment-requests")
+    p = alt.add_parser("confirm-payment")
+    p.add_argument("referans")
+    p.add_argument("--evet", action="store_true", help="Ödemenin alındığını doğruladım")
+    alt.add_parser("demo-requests")
     a = ap.parse_args(argv)
 
     if a.komut == "init-db":
@@ -77,8 +84,27 @@ def main(argv=None):
     elif a.komut == "create-account":
         sifre = os.getenv("DERMAAI_INITIAL_PASSWORD") or getpass.getpass("Parola (en az 10 karakter): ")
         with oturum() as s:
-            k = accounts.kayit(s, a.organizasyon, a.eposta, sifre, plan_kodu=a.plan)
-            print(f"Kullanıcı #{k.id} (sahip) ve organizasyon #{k.organizasyon_id} oluşturuldu.")
+            k = accounts.kayit(s, a.organizasyon, a.eposta, sifre)
+            print(f"Kullanıcı #{k.id} (sahip) ve organizasyon #{k.organizasyon_id} oluşturuldu (Starter denemesi).")
+    elif a.komut == "payment-requests":
+        from sqlalchemy import select
+        from .db.models import OdemeTalebi
+        with oturum() as s:
+            for t in s.scalars(select(OdemeTalebi).order_by(OdemeTalebi.id.desc())):
+                print(f"#{t.id} org={t.organizasyon_id} plan={t.plan_kodu} durum={t.durum} ref={t.dis_referans} tutar={t.tutar}")
+    elif a.komut == "confirm-payment":
+        if not a.evet:
+            raise SystemExit("Ödemenin banka/sağlayıcı kaydında GERÇEKTEN alındığını doğruladıysanız --evet ekleyin.")
+        from .services import billing
+        with oturum() as s:
+            t = billing.odeme_onayla(s, a.referans)
+            print(f"Talep #{t.id} onaylandı; organizasyon #{t.organizasyon_id} planı: {t.plan_kodu}")
+    elif a.komut == "demo-requests":
+        from sqlalchemy import select
+        from .db.models import DemoTalebi
+        with oturum() as s:
+            for t in s.scalars(select(DemoTalebi).order_by(DemoTalebi.id.desc())):
+                print(f"#{t.id} {t.olusturma:%Y-%m-%d} {t.ad_soyad} <{t.eposta}> {t.sirket or ''}")
 
 
 if __name__ == "__main__":

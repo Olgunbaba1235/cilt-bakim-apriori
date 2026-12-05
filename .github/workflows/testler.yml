@@ -6,7 +6,8 @@ on:
   pull_request:
 
 jobs:
-  test:
+  python:
+    name: Birim · Entegrasyon · Güvenlik · PostgreSQL
     runs-on: ubuntu-latest
     services:
       postgres:
@@ -28,20 +29,81 @@ jobs:
           cache: pip
       - name: Bağımlılıklar
         run: pip install -r requirements-dev.txt
-      - name: Pytest (SQLite)
-        run: python -m pytest -v
-      - name: Alembic göçü (PostgreSQL)
+      - name: Birim testleri (saf Python)
+        run: python -m pytest -m birim --junitxml=junit-birim.xml
+      - name: Entegrasyon testleri (gerçek SQLAlchemy + FastAPI + Streamlit, SQLite)
+        run: python -m pytest -m entegrasyon --junitxml=junit-entegrasyon.xml
+      - name: Güvenlik testleri (izolasyon, abonelik, webhook, hız sınırı, log maskeleme, LLM kota)
+        run: python -m pytest -m guvenlik --junitxml=junit-guvenlik.xml
+      - name: Sahte dış servis kullanan testlerin listesi (bilgi)
+        run: python -m pytest -m sahte_dis_servis --collect-only -q | tail -n 3
+      - name: Alembic göçü + model uyumu (PostgreSQL)
         env:
           DATABASE_URL: postgresql+psycopg://dermaai:dermaai@localhost:5432/dermaai
         run: |
           alembic upgrade head
           alembic check
-      - name: Eski veriyi PostgreSQL'e aktar
-        env:
-          DATABASE_URL: postgresql+psycopg://dermaai:dermaai@localhost:5432/dermaai
-        run: python -m dermaai.cli import-legacy
-      - name: Pytest (PostgreSQL üzerinde servis testleri)
+          alembic downgrade base && alembic upgrade head
+      - name: Demo veriyi PostgreSQL'e aktar ve duman testi
         env:
           DATABASE_URL: postgresql+psycopg://dermaai:dermaai@localhost:5432/dermaai
           DERMAAI_TEST_PG: "1"
-        run: python -m pytest -v tests/test_postgres.py
+        run: |
+          python -m dermaai.cli import-legacy
+          python -m pytest -m postgres -v
+      - name: Test özeti
+        if: always()
+        run: |
+          python - <<'PY'
+          import glob, xml.etree.ElementTree as ET
+          for f in sorted(glob.glob("junit-*.xml")):
+              s = ET.parse(f).getroot()
+              s = s if s.tag == "testsuite" else s[0]
+              print(f"{f}: {s.get('tests')} test, {s.get('failures')} başarısız, {s.get('errors')} hata, {s.get('skipped')} atlandı")
+          PY
+
+  docker:
+    name: Docker Compose uçtan uca + yedekleme/geri yükleme
+    runs-on: ubuntu-latest
+    needs: python
+    steps:
+      - uses: actions/checkout@v4
+      - name: .env oluştur (CI için geçici gizli değerler)
+        run: |
+          cp .env.example .env
+          sed -i "s|^SECRET_KEY=.*|SECRET_KEY=$(openssl rand -hex 32)|" .env
+          sed -i "s|^FERNET_KEY=.*|FERNET_KEY=$(python3 -c 'import base64,os;print(base64.urlsafe_b64encode(os.urandom(32)).decode())')|" .env
+          sed -i "s|^POSTGRES_PASSWORD=.*|POSTGRES_PASSWORD=$(openssl rand -hex 16)|" .env
+      - name: Yapılandırmayı doğrula
+        run: docker compose config --quiet
+      - name: Yığını başlat
+        run: docker compose up -d --build
+      - name: Servis durumları
+        if: always()
+        run: docker compose ps
+      - name: Demo veriyi yükle
+        run: docker compose run --rm migrate python -m dermaai.cli import-legacy
+      - name: Uçtan uca duman testi
+        run: |
+          pip install requests
+          python scripts/e2e_smoke.py
+      - name: Yedekle → veri ekle → geri yükle → doğrula
+        run: |
+          ./scripts/yedekle.sh backups
+          YEDEK=$(ls backups/*.dump | head -1)
+          ONCE=$(docker compose exec -T db sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -tAc "select count(*) from demo_requests"')
+          curl -sf -X POST localhost:8080/api/demo-talebi -H 'Content-Type: application/json' -d '{"ad_soyad":"Sonradan","eposta":"s@ornek.com"}'
+          ./scripts/geri_yukle.sh "$YEDEK" --evet
+          SONRA=$(docker compose exec -T db sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -tAc "select count(*) from demo_requests"')
+          echo "Yedekteki: $ONCE · Geri yükleme sonrası: $SONRA"
+          test "$ONCE" = "$SONRA"
+          for i in $(seq 1 40); do curl -sf localhost:8000/hazir && break; sleep 3; done
+          curl -sf localhost:8000/hazir
+      - name: Loglarda gizli bilgi taraması
+        run: |
+          docker compose logs api ui > tum.log 2>&1
+          ! grep -E "cok-guclu-parola|Bearer ey|sk-ant-|e2e-[a-f0-9]{8}@ornek.com" tum.log
+          echo "Loglarda parola/jeton/e-posta bulunmadı."
+      - name: Loglar (hata durumunda)
+        if: failure()
+        run: docker compose logs --tail=200

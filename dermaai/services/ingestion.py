@@ -53,9 +53,8 @@ def taramayi_kaydet(s: Session, sonuc: TaramaSonucu, kayitlar: list[dict], eski_
 
     karar = terfi_karari(sonuc.durum, sonuc.kapsama, sonuc.robots_uyumlu, kalite, cfg.min_kapsama, cfg.min_urun,
                          cfg.max_eksik_fiyat_orani, eski_aktarim=eski_aktarim)
-    if eski_aktarim and _uyumlu_aktif_var(s):
-        karar.terfi = False
-        karar.gerekceler.append("Robots uyumlu aktif bir tarama zaten var; eski aktarım terfi ettirilmedi.")
+    # Robots uyumsuz eski aktarım karantinadadır: silinmez, ticari analizlerde kullanılmaz, yalnız "Demo" modunda görünür.
+    tarama.karantina = bool(eski_aktarim)
     tarama.terfi = karar.terfi
     tarama.terfi_gerekceleri = karar.gerekceler
 
@@ -76,10 +75,6 @@ def taramayi_kaydet(s: Session, sonuc: TaramaSonucu, kayitlar: list[dict], eski_
     return tarama
 
 
-def _uyumlu_aktif_var(s: Session) -> bool:
-    return s.scalar(select(Tarama.id).where(Tarama.terfi.is_(True), Tarama.robots_uyumlu.is_(True)).limit(1)) is not None
-
-
 def eski_veriyi_aktar(s: Session, yol: Path, cfg: Ayarlar | None = None) -> Tarama:
     """Robots uyumsuz yöntemle toplanmış eski taramayı açık etiketle içe aktarır."""
     yol = Path(yol)
@@ -96,5 +91,5 @@ def eski_veriyi_aktar(s: Session, yol: Path, cfg: Ayarlar | None = None) -> Tara
                          parametreler={"siralama": "sst=BEST_SELLER", "yontem": "tarayici fetch"})
     return taramayi_kaydet(
         s, sonuc, kayitlar, eski_aktarim=True, cfg=cfg,
-        notlar="4 Aralık 2026'da tarayıcıdan sst=BEST_SELLER parametresiyle toplandı. Bu parametre Trendyol "
-               "robots.txt'de yasaktır. Robots uyumlu ilk başarılı tarama terfi edince bu veri pasif kalır.")
+        notlar="KARANTİNA · 4 Aralık 2026'da tarayıcıdan sst=BEST_SELLER parametresiyle toplandı; bu parametre Trendyol "
+               "robots.txt'de yasaktır. Silinmedi; ticari analizlerde kullanılmaz, yalnız açıkça seçilen Demo modunda gösterilir.")

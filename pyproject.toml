@@ -13,4 +13,11 @@ include = ["dermaai*"]
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 addopts = "-ra"
+markers = [
+    "birim: saf Python birim testi (veritabanı/ağ yok)",
+    "entegrasyon: gerçek SQLAlchemy/FastAPI/Streamlit ile entegrasyon testi",
+    "guvenlik: yetki, izolasyon, abonelik, log maskeleme, hız sınırı testleri",
+    "sahte_dis_servis: Trendyol/LLM/satıcı API gibi DIŞ servisler sahte (mock) nesneyle taklit edilir",
+    "postgres: yalnız CI PostgreSQL adımında çalışır",
+]
 filterwarnings = ["ignore::DeprecationWarning"]

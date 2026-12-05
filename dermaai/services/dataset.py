@@ -16,8 +16,19 @@ ANLIK_KOLONLARI = [UrunAnlik.urun_id, UrunAnlik.tarama_id, UrunAnlik.liste_siras
                    UrunAnlik.kargo_bedava, UrunAnlik.birim_fiyat_100, UrunAnlik.nav_kategori_id]
 
 
-def aktif_tarama(s: Session) -> Tarama | None:
-    return s.scalar(select(Tarama).where(Tarama.terfi.is_(True)).order_by(Tarama.baslangic.desc(), Tarama.id.desc()).limit(1))
+VERI_MODLARI = ("gercek", "demo")
+
+
+def _mod_kosulu(mod: str):
+    if mod not in VERI_MODLARI:
+        raise ValueError("Veri modu 'gercek' ya da 'demo' olmalı.")
+    return Tarama.karantina.is_(mod == "demo")
+
+
+def aktif_tarama(s: Session, mod: str = "gercek") -> Tarama | None:
+    """gercek: terfi etmiş, karantinada olmayan en son tarama. demo: karantinadaki (eski) veri."""
+    return s.scalar(select(Tarama).where(Tarama.terfi.is_(True), _mod_kosulu(mod))
+                    .order_by(Tarama.baslangic.desc(), Tarama.id.desc()).limit(1))
 
 
 def _sorgu_df(s: Session, sorgu) -> pd.DataFrame:
@@ -25,8 +36,8 @@ def _sorgu_df(s: Session, sorgu) -> pd.DataFrame:
     return pd.DataFrame(sonuc.fetchall(), columns=list(sonuc.keys()))
 
 
-def aktif_veri(s: Session, reklam_dahil: bool = False) -> pd.DataFrame:
-    t = aktif_tarama(s)
+def aktif_veri(s: Session, reklam_dahil: bool = False, mod: str = "gercek") -> pd.DataFrame:
+    t = aktif_tarama(s, mod)
     if t is None:
         return pd.DataFrame()
     q = (select(*ANLIK_KOLONLARI, *URUN_KOLONLARI).join(Urun, Urun.id == UrunAnlik.urun_id)
@@ -51,13 +62,13 @@ def tipleri_duzelt(df: pd.DataFrame) -> pd.DataFrame:
     return df
 
 
-def fiyat_gecmisi(s: Session, urun_idler: list[int] | None = None) -> pd.DataFrame:
+def fiyat_gecmisi(s: Session, urun_idler: list[int] | None = None, mod: str = "gercek") -> pd.DataFrame:
     q = (select(UrunAnlik.urun_id, UrunAnlik.tarama_id, Tarama.baslangic.label("zaman"), UrunAnlik.fiyat,
                 UrunAnlik.liste_fiyati, UrunAnlik.indirim_orani, UrunAnlik.puan, UrunAnlik.puan_sayisi,
                 UrunAnlik.favori_sayisi, UrunAnlik.liste_sirasi, UrunAnlik.kampanyalar, Urun.ad, Urun.marka,
                 Urun.bolge, Urun.yaprak_kategori)
          .join(Tarama, Tarama.id == UrunAnlik.tarama_id).join(Urun, Urun.id == UrunAnlik.urun_id)
-         .where(Tarama.terfi.is_(True), UrunAnlik.reklam.is_(False)))
+         .where(Tarama.terfi.is_(True), _mod_kosulu(mod), UrunAnlik.reklam.is_(False)))
     if urun_idler:
         q = q.where(UrunAnlik.urun_id.in_(urun_idler))
     df = tipleri_duzelt(_sorgu_df(s, q))
@@ -66,11 +77,19 @@ def fiyat_gecmisi(s: Session, urun_idler: list[int] | None = None) -> pd.DataFra
     return df
 
 
-def taramalar(s: Session) -> pd.DataFrame:
+def taramalar(s: Session, organizasyon_id: int | None = None) -> pd.DataFrame:
+    """Tarama geçmişi. Satıcı API senkronları yalnız sahibi organizasyona gösterilir."""
     q = select(Tarama.id, Tarama.kaynak, Tarama.baslangic, Tarama.bitis, Tarama.durum, Tarama.robots_uyumlu,
                Tarama.planlanan_sayfa, Tarama.basarili_sayfa, Tarama.kapsama, Tarama.kayit_sayisi, Tarama.tekil_urun,
-               Tarama.terfi, Tarama.terfi_gerekceleri, Tarama.notlar).order_by(Tarama.baslangic.desc())
-    return _sorgu_df(s, q)
+               Tarama.terfi, Tarama.karantina, Tarama.terfi_gerekceleri, Tarama.notlar, Tarama.parametreler
+               ).order_by(Tarama.baslangic.desc())
+    df = _sorgu_df(s, q)
+    if df.empty:
+        return df.drop(columns=["parametreler"])
+    satici = df["kaynak"] == "trendyol_seller_api"
+    sahip = df["parametreler"].map(lambda p: (p or {}).get("organizasyon_id"))
+    df = df[~satici | (sahip == organizasyon_id)]
+    return df.drop(columns=["parametreler"]).reset_index(drop=True)
 
 
 def tarama_detay(s: Session, tarama_id: int) -> dict | None:

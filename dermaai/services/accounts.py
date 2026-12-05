@@ -26,11 +26,14 @@ def _eposta(e: str) -> str:
 
 
 def kayit(s: Session, organizasyon_adi: str, eposta: str, sifre: str, ad_soyad: str | None = None,
-          plan_kodu: str = "baslangic", deneme_gun: int = 14) -> Kullanici:
+          deneme_gun: int = 14) -> Kullanici:
+    """Yeni organizasyon her zaman Starter denemesiyle başlar. Ücretli plan yalnız onaylı ödemeyle açılır."""
     eposta = _eposta(eposta)
     if s.scalar(select(Kullanici.id).where(Kullanici.eposta == eposta)):
         raise ValueError("Bu e-posta ile kayıtlı kullanıcı var.")
-    org = Organizasyon(ad=organizasyon_adi.strip(), plan_kodu=plans.plan(plan_kodu).kod, abonelik_durumu="deneme",
+    if not (organizasyon_adi or "").strip():
+        raise ValueError("Organizasyon adı gerekli.")
+    org = Organizasyon(ad=organizasyon_adi.strip()[:200], plan_kodu="baslangic", abonelik_durumu="deneme",
                        abonelik_bitis=dt.datetime.now(dt.timezone.utc) + dt.timedelta(days=deneme_gun))
     s.add(org)
     s.flush()
@@ -55,7 +58,7 @@ def kullanici_ekle(s: Session, yonetici: Kullanici, eposta: str, sifre: str, rol
         raise ValueError("Geçersiz rol.")
     org = s.get(Organizasyon, yonetici.organizasyon_id)
     sayi = s.scalar(select(func.count()).select_from(Kullanici).where(Kullanici.organizasyon_id == org.id, Kullanici.aktif.is_(True)))
-    plans.limit_kontrol(org.plan_kodu, "kullanici", sayi)
+    plans.limit_kontrol(org, "kullanici", sayi)
     eposta = _eposta(eposta)
     if s.scalar(select(Kullanici.id).where(Kullanici.eposta == eposta)):
         raise ValueError("Bu e-posta ile kayıtlı kullanıcı var.")
@@ -78,17 +81,6 @@ def kullanici_durumu(s: Session, yonetici: Kullanici, kullanici_id: int, aktif: 
     if k.rol == "sahip":
         raise YetkiHatasi("Hesap sahibi pasifleştirilemez.")
     k.aktif = aktif
-
-
-def plan_degistir(s: Session, yonetici: Kullanici, plan_kodu: str) -> Organizasyon:
-    """Ödeme entegrasyonu yoktur; bu işlem yalnız sahip tarafından ve kayıt amaçlı yapılır."""
-    if yonetici.rol != "sahip":
-        raise YetkiHatasi("Planı yalnız hesap sahibi değiştirebilir.")
-    if plan_kodu not in plans.PLANLAR:
-        raise ValueError("Geçersiz plan.")
-    org = s.get(Organizasyon, yonetici.organizasyon_id)
-    org.plan_kodu = plan_kodu
-    return org
 
 
 def demo_talebi(s: Session, ad_soyad: str, eposta: str, sirket: str | None = None, mesaj: str | None = None) -> DemoTalebi:
