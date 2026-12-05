@@ -106,7 +106,7 @@ class UrunAnlik(Base):
     urun_id: Mapped[int] = mapped_column(ForeignKey("products.id"))
     nav_kategori_id: Mapped[int | None] = mapped_column(Integer)
     liste_sirasi: Mapped[int | None] = mapped_column(Integer)
-    siralama: Mapped[str | None] = mapped_column(String(32))
+    siralama: Mapped[str | None] = mapped_column(String(64))
     fiyat: Mapped[float | None] = mapped_column(Float)
     liste_fiyati: Mapped[float | None] = mapped_column(Float)
     indirim_orani: Mapped[float | None] = mapped_column(Float)

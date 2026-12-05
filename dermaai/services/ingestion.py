@@ -86,7 +86,7 @@ def eski_veriyi_aktar(s: Session, yol: Path, cfg: Ayarlar | None = None) -> Tara
     govde = yol.read_bytes()
     kayitlar = [json.loads(l) for l in govde.decode("utf-8").splitlines() if l.strip()]
     for k in kayitlar:
-        k.setdefault("siralama", "BEST_SELLER (sst, robots.txt'de yasak)")
+        k.setdefault("siralama", "BEST_SELLER (sst)")
     zaman = kayitlar[0]["zaman"] if kayitlar else dt.datetime.now(dt.timezone.utc).isoformat()
     zaman_tz = zaman if "+" in zaman or zaman.endswith("Z") else zaman + ":00+03:00"
     sayfalar = {(k["kategori_id"], k["sayfa"]) for k in kayitlar}

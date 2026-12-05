@@ -101,7 +101,7 @@ def upgrade() -> None:
         sa.Column("urun_id", sa.BigInteger(), sa.ForeignKey("products.id"), nullable=False),
         sa.Column("nav_kategori_id", sa.Integer(), nullable=True),
         sa.Column("liste_sirasi", sa.Integer(), nullable=True),
-        sa.Column("siralama", sa.String(32), nullable=True),
+        sa.Column("siralama", sa.String(64), nullable=True),
         sa.Column("fiyat", sa.Float(), nullable=True),
         sa.Column("liste_fiyati", sa.Float(), nullable=True),
         sa.Column("indirim_orani", sa.Float(), nullable=True),
