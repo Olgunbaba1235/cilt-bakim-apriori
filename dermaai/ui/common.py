@@ -30,8 +30,11 @@ div[data-testid="stMetric"] {{ background: #fff; border: 1px solid {GRI_CIZGI}; 
 div[data-testid="stMetricLabel"] p {{ color: {GRI_METIN}; font-size: .78rem; }}
 div[data-testid="stMetricValue"] {{ font-size: 1.35rem; }}
 .stButton button[kind="primary"], .stFormSubmitButton button[kind="primary"] {{ background: {ZUMRUT}; border-color: {ZUMRUT}; }}
+[data-testid="stSidebar"] .stButton button {{ background: transparent; border: 1px solid rgba(226,232,240,.35); }}
+[data-testid="stSidebar"] .stButton button:hover {{ border-color: {ZUMRUT}; }}
+[data-testid="stSidebar"] .stButton button p {{ color: #E2E8F0; }}
 @media (max-width: 640px) {{
-  .block-container {{ padding: .8rem .7rem 2rem; }}
+  .block-container {{ padding: 3.6rem .7rem 2rem; }}
   .d-bas h1 {{ font-size: 1.2rem; }}
   div[data-testid="stMetricValue"] {{ font-size: 1.1rem; }}
   div[data-testid="stHorizontalBlock"] {{ gap: .4rem; }}
@@ -83,6 +86,17 @@ def hata_goster(fn, *a, **kw):
         st.stop()
 
 
+_BOLGE_LIMITI = 3  # services.plans.BASLANGIC_BOLGE_LIMITI ile aynı; arayüz yalnız bilgilendirir, sınır backend'dedir
+
+
+def _bolge_sinirli() -> bool:
+    try:  # ödeme onaylanınca plan değişir; önbelleğe alınmaz
+        org = (istemci().ben() or {}).get("organizasyon") or {}
+    except Exception:
+        return False
+    return org.get("etkin_plan") == "baslangic"
+
+
 def veri_bandi() -> dict:
     """Seçili veri modunun kaynağını gösterir. Veri yoksa boş durumu gösterip sayfayı durdurur."""
     m = mod()
@@ -100,6 +114,9 @@ def veri_bandi() -> dict:
             bos_durum("Demo veri yüklenmemiş", "Yönetici `python -m dermaai.cli import-legacy` komutuyla demo veriyi yükleyebilir.")
         st.stop()
     st.session_state["_kaynak_id"] = k["tarama_id"]
+    if _bolge_sinirli():
+        bant(f"Starter planında analizler aynı anda en fazla {_BOLGE_LIMITI} bakım bölgesini kapsar. Bölgeleri soldaki "
+             "<b>Filtreler</b>den seçebilirsiniz; 11 bölgenin tamamı Professional ve Enterprise planlarındadır.")
     if m == "gercek":
         bant(f"Trendyol · Tarama #{k['tarama_id']} · {k['tarih']} · {k['tekil_urun']} ürün. {TERIM}")
     return k

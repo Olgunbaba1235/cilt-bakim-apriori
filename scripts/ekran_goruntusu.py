@@ -13,7 +13,26 @@ os.makedirs(CIKTI, exist_ok=True)
 EPOSTA = f"ekran-{uuid.uuid4().hex[:6]}@ornek.com"
 
 
+def kenar_ac(sayfa):
+    """Mobilde kenar çubuğu kapalıdır; açar."""
+    if sayfa.locator('[data-testid="stSidebarNav"]').first.is_visible():
+        return
+    for secici in ['[data-testid="stExpandSidebarButton"]', '[data-testid="stSidebarCollapsedControl"] button',
+                   'button[aria-label*="sidebar" i]']:
+        if sayfa.locator(secici).count():
+            sayfa.locator(secici).first.click(force=True)
+            sayfa.wait_for_timeout(1500)
+            return
+
+
+def kenar_kapat(sayfa, mobil):
+    if mobil:
+        sayfa.mouse.click(370, 400)  # kenar çubuğu dışına dokun
+        sayfa.wait_for_timeout(800)
+
+
 def ui_turu(sayfa, onek):
+    mobil = onek == "mobil"
     sayfa.goto(UI)
     sayfa.get_by_role("tab", name="Ücretsiz deneme (14 gün)").click()
     sayfa.get_by_label("Şirket").fill("Ekran Test A.Ş.")
@@ -23,19 +42,20 @@ def ui_turu(sayfa, onek):
     sayfa.get_by_role("button", name="Hesap oluştur").click()
     sayfa.wait_for_timeout(6000)
     sayfa.screenshot(path=f"{CIKTI}/{onek}_1_gercek_bos.png", full_page=True)
-    etiket = sayfa.locator("label").filter(has_text="Demo veri").first
-    if not etiket.is_visible():  # mobilde kenar çubuğu kapalıdır
-        for secici in ['[data-testid="stExpandSidebarButton"]', '[data-testid="stSidebarCollapsedControl"] button']:
-            if sayfa.locator(secici).count():
-                sayfa.locator(secici).first.click()
-                sayfa.wait_for_timeout(1000)
-                break
-    etiket.click(timeout=15000)
+    kenar_ac(sayfa)
+    if mobil:
+        sayfa.screenshot(path=f"{CIKTI}/{onek}_0_kenar.png")
+    sayfa.locator("label").filter(has_text="Demo veri").first.click(timeout=15000, force=True)
     sayfa.wait_for_timeout(9000)
+    kenar_kapat(sayfa, mobil)
     sayfa.screenshot(path=f"{CIKTI}/{onek}_2_pazar_demo.png", full_page=True)
-    for yol, ad in [("takip", "3_takip"), ("danisman", "4_danisman"), ("hesap", "5_hesap")]:
-        sayfa.goto(f"{UI}/{yol}")
+    # URL ile gitmek Streamlit oturumunu sıfırlar; kenar çubuğundaki bağlantılara tıklanır.
+    for baslik, ad in [("Rakip analizi", "3_rakip"), ("Ürün ve fiyat takibi", "4_takip"), ("AI danışmanı", "5_danisman"),
+                       ("Raporlar", "6_raporlar"), ("Hesap ayarları", "7_hesap")]:
+        kenar_ac(sayfa)
+        sayfa.locator('[data-testid="stSidebarNav"] a').filter(has_text=baslik).first.click(timeout=15000, force=True)
         sayfa.wait_for_timeout(8000)
+        kenar_kapat(sayfa, mobil)
         sayfa.screenshot(path=f"{CIKTI}/{onek}_{ad}.png", full_page=True)
 
 
