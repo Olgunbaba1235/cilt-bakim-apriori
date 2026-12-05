@@ -9,6 +9,15 @@ from ..common import bant, baslik, bos_durum, filtreler, hata_goster, istemci, m
 DURUM = {"success": "✅ Başarılı", "partial": "🟡 Kısmi", "failed": "❌ Başarısız", "blocked": "⛔ Engellendi", "running": "⏳"}
 
 
+
+def _liste(x) -> list:
+    """HTTP istemcisi boş listeleri boş DataFrame'e çevirir; her iki biçimi de listeye indirger."""
+    if x is None:
+        return []
+    if isinstance(x, pd.DataFrame):
+        return x.to_dict("records") if len(x.columns) > 1 else x.iloc[:, 0].tolist() if len(x.columns) else []
+    return list(x)
+
 def raporlar():
     baslik("Raporlar", "Seçili kapsamı Excel ya da PDF olarak indirin. Her rapor kaynağını ve tarama tarihini içerir.")
     f = filtreler()
@@ -120,14 +129,15 @@ def _veri_kaynaklari(i, ben):
             if d:
                 if d.get("notlar"):
                     bant(d["notlar"])
-                if d.get("terfi_gerekceleri"):
-                    st.warning("Aktif veri setine alınmadı: " + "; ".join(d["terfi_gerekceleri"]))
+                gerekce = _liste(d.get("terfi_gerekceleri"))
+                if gerekce:
+                    st.warning("Aktif veri setine alınmadı: " + "; ".join(map(str, gerekce)))
                 k = d.get("kalite") or {}
                 if k:
                     e = pd.DataFrame({"alan": list(k["eksik_oranlari"]), "eksik oranı": list(k["eksik_oranlari"].values())})
                     st.dataframe(e, hide_index=True, width="stretch",
                                  column_config={"eksik oranı": st.column_config.ProgressColumn(min_value=0, max_value=1, format="%.3f")})
-                    for s in k.get("sorunlar", []):
+                    for s in _liste(k.get("sorunlar")):
                         st.markdown(f"- **{s['seviye']}**: {s['mesaj']}")
                 tablo(d.get("hatalar"), bos="Hata kaydı yok.")
     else:

@@ -169,6 +169,10 @@ KOLON = {
     "ciro": st.column_config.NumberColumn("Ciro", format="₺%.0f"),
     "adet": st.column_config.NumberColumn("Adet", format="%d"),
     "siparis": st.column_config.NumberColumn("Sipariş", format="%d"),
+    "urun": st.column_config.NumberColumn("Ürün sayısı", format="%d"),
+    "kategori_sayisi": st.column_config.NumberColumn("Kategori", format="%d"),
+    "oran": st.column_config.NumberColumn("Oran", format="%.2f"),
+    "icerik": "İçerik", "kampanya": "Kampanya",
 }
 
 

@@ -135,3 +135,18 @@ def test_arayuz_sayfalari_hatasiz_calisir(ui_veri, gorunum, veri_modu):
     at = AppTest.from_function(_sayfa, args=(gorunum, veri_modu), default_timeout=180).run()
     assert not at.exception, at.exception
     assert not at.error, [e.value for e in at.error]
+
+
+def test_hesap_liste_yardimcisi_bos_dataframe_kabul_eder():
+    """HTTP istemcisi boş listeyi boş DataFrame'e çevirir; Veri kaynakları sekmesi bu yüzden çöküyordu (CI ekran görüntüsü)."""
+    pytest.importorskip("streamlit")
+    import pandas as pd
+
+    from dermaai.ui.client import _dfler
+    from dermaai.ui.views.hesap import _liste
+
+    d = _dfler({"terfi_gerekceleri": [], "kalite": {"sorunlar": []}})
+    assert isinstance(d["terfi_gerekceleri"], pd.DataFrame)
+    assert _liste(d["terfi_gerekceleri"]) == [] and _liste(d["kalite"]["sorunlar"]) == []
+    assert _liste(None) == [] and _liste(["a"]) == ["a"]
+    assert _liste(pd.DataFrame({"seviye": ["uyari"], "mesaj": ["m"]})) == [{"seviye": "uyari", "mesaj": "m"}]
