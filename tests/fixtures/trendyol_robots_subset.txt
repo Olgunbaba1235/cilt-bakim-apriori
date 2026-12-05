@@ -1,0 +1,24 @@
+# Trendyol robots.txt'den alınmış kurallar (4 Aralık 2026). Test fikstürüdür.
+User-agent: *
+User-agent: Googlebot
+Disallow: /*?q=
+Disallow: /*?sst=
+Disallow: /*&sst=
+Disallow: /*?tag
+Disallow: /*&tag
+Disallow: /*filtreler=
+Disallow: /*fiyat=
+Disallow: /*siralama=
+Disallow: /*/*-p-*/yorum-yap
+Disallow: /giris
+Disallow: /sr?
+Disallow: /sr/
+Disallow: /sr$
+Disallow: */*-x-b*-a*-v*
+Allow: /*-x-b*-c*-a*-v*
+Allow: /*gads=true
+Disallow: /*-x-*-a*-v*?pi=
+Disallow: /en/*/*-p-*/reviews
+
+User-agent: AhrefsBot
+Disallow: /

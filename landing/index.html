@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DermaAI · Beauty Market Intelligence</title>
+<meta name="description" content="Trendyol kişisel bakım pazarı için fiyat, kategori, rakip ve ürün fırsatı analitiği. Yüzden ayağa 11 bakım bölgesi.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+  :root{--lac:#0B1F3A;--lac2:#16325C;--zum:#10B981;--zumk:#047857;--zemin:#F5F7FA;--cizgi:#E2E8F0;--gri:#64748B;--metin:#0F172A}
+  *{box-sizing:border-box}
+  html{scroll-behavior:smooth}
+  body{margin:0;font-family:Inter,"Segoe UI",system-ui,sans-serif;color:var(--metin);background:#fff;line-height:1.55}
+  a{color:inherit}
+  .kap{max-width:1160px;margin:0 auto;padding:0 24px}
+  header{position:sticky;top:0;z-index:10;background:rgba(255,255,255,.92);backdrop-filter:blur(8px);border-bottom:1px solid var(--cizgi)}
+  header .kap{display:flex;align-items:center;justify-content:space-between;height:64px}
+  .logo{font-weight:800;font-size:1.15rem;color:var(--lac);text-decoration:none;display:flex;align-items:center;gap:8px}
+  .logo i{display:inline-block;width:14px;height:14px;background:var(--zum);transform:rotate(45deg);border-radius:2px}
+  nav a{margin-left:26px;text-decoration:none;color:var(--gri);font-size:.93rem;font-weight:500}
+  nav a:hover{color:var(--lac)}
+  .btn{display:inline-block;padding:12px 22px;border-radius:10px;font-weight:600;text-decoration:none;border:0;cursor:pointer;font-size:.97rem}
+  .btn-z{background:var(--zum);color:#fff}.btn-z:hover{background:var(--zumk)}
+  .btn-c{border:1px solid rgba(255,255,255,.35);color:#fff}
+  .hero{background:linear-gradient(160deg,var(--lac) 0%,var(--lac2) 100%);color:#fff;padding:96px 0 88px}
+  .hero h1{font-size:clamp(2rem,4.4vw,3.2rem);line-height:1.12;margin:0 0 18px;letter-spacing:-.02em;max-width:800px}
+  .hero h1 em{font-style:normal;color:#6EE7B7}
+  .hero p{font-size:1.15rem;color:#CBD5E1;max-width:680px;margin:0 0 30px}
+  .hero .btns{display:flex;gap:12px;flex-wrap:wrap}
+  .etiketler{display:flex;flex-wrap:wrap;gap:8px;margin-top:40px}
+  .etiketler span{border:1px solid rgba(255,255,255,.22);border-radius:999px;padding:5px 12px;font-size:.84rem;color:#E2E8F0}
+  section{padding:84px 0}
+  .ust{color:var(--zumk);font-weight:700;font-size:.82rem;letter-spacing:.08em;text-transform:uppercase;margin-bottom:8px}
+  h2{font-size:clamp(1.6rem,3vw,2.2rem);color:var(--lac);margin:0 0 14px;letter-spacing:-.01em}
+  .giris{color:var(--gri);font-size:1.05rem;max-width:720px;margin:0 0 40px}
+  .izgara{display:grid;gap:20px}
+  .i3{grid-template-columns:repeat(auto-fit,minmax(280px,1fr))}
+  .kart{border:1px solid var(--cizgi);border-radius:14px;padding:26px;background:#fff}
+  .kart h3{margin:0 0 8px;color:var(--lac);font-size:1.08rem}
+  .kart p{margin:0;color:var(--gri);font-size:.95rem}
+  .ikon{width:38px;height:38px;border-radius:10px;background:#ECFDF5;color:var(--zumk);display:grid;place-items:center;font-weight:800;margin-bottom:14px}
+  .zemin{background:var(--zemin)}
+  .adim{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:20px;counter-reset:a}
+  .adim .kart{position:relative;padding-top:52px}
+  .adim .kart:before{counter-increment:a;content:counter(a);position:absolute;top:20px;left:26px;width:24px;height:24px;border-radius:50%;background:var(--lac);color:#fff;font-size:.8rem;font-weight:700;display:grid;place-items:center}
+  .seffaf{border-left:4px solid var(--zum);background:#fff;padding:18px 22px;border-radius:10px;color:var(--lac);font-size:.95rem;margin-top:26px}
+  .paket{display:flex;flex-direction:column}
+  .paket.one{border:2px solid var(--zum);box-shadow:0 10px 30px rgba(16,185,129,.12)}
+  .paket .fiyat{font-size:1.25rem;font-weight:700;color:var(--lac);margin:10px 0 16px}
+  .paket ul{list-style:none;padding:0;margin:0 0 24px;flex:1}
+  .paket li{padding:7px 0 7px 24px;position:relative;font-size:.94rem;border-bottom:1px solid var(--zemin)}
+  .paket li:before{content:"";position:absolute;left:2px;top:13px;width:10px;height:6px;border-left:2px solid var(--zum);border-bottom:2px solid var(--zum);transform:rotate(-45deg)}
+  .paket .btn{text-align:center}
+  .rozet{display:inline-block;background:#ECFDF5;color:var(--zumk);font-size:.75rem;font-weight:700;padding:3px 9px;border-radius:999px;margin-left:8px;vertical-align:middle}
+  form{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+  form .tam{grid-column:1/-1}
+  label{font-size:.85rem;font-weight:600;color:var(--lac);display:block;margin-bottom:6px}
+  input,textarea{width:100%;padding:12px 14px;border:1px solid var(--cizgi);border-radius:10px;font:inherit;background:#fff}
+  input:focus,textarea:focus{outline:2px solid #A7F3D0;border-color:var(--zum)}
+  textarea{min-height:110px;resize:vertical}
+  #durum{font-size:.92rem}
+  .demo{display:grid;grid-template-columns:1fr 1.2fr;gap:48px;align-items:start}
+  footer{background:var(--lac);color:#94A3B8;padding:36px 0;font-size:.88rem}
+  footer .kap{display:flex;justify-content:space-between;flex-wrap:wrap;gap:12px}
+  @media(max-width:820px){nav{display:none}.demo{grid-template-columns:1fr}form{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<header><div class="kap">
+  <a class="logo" href="#"><i></i>DermaAI</a>
+  <nav><a href="#ozellikler">Özellikler</a><a href="#kimler">Kimler için</a><a href="#veri">Veri</a><a href="#paketler">Paketler</a><a href="#demo">Demo</a></nav>
+</div></header>
+
+<section class="hero"><div class="kap">
+  <h1>Trendyol kişisel bakım pazarını <em>veriyle</em> okuyun.</h1>
+  <p>DermaAI; fiyatları, kategorileri, rakip markaları ve ürün fırsatlarını tek panelde toplar. Yüz bakımından ayak bakımına 11 bakım bölgesinde neyin öne çıktığını, nerede boşluk olduğunu görün.</p>
+  <div class="btns"><a class="btn btn-z" href="#demo">Demo talep edin</a><a class="btn btn-c" href="#ozellikler">Özellikleri inceleyin</a></div>
+  <div class="etiketler">
+    <span>Yüz</span><span>Göz çevresi</span><span>Dudak</span><span>Vücut</span><span>Güneş koruma</span><span>El</span><span>Ayak</span><span>Banyo</span><span>Duş</span><span>Bakım yağları</span><span>Bakım setleri</span>
+  </div>
+</div></section>
+
+<section id="ozellikler"><div class="kap">
+  <div class="ust">Özellikler</div>
+  <h2>Karar vermek için gereken her şey, tek yerde</h2>
+  <p class="giris">Ham ürün listesi yerine; hangi kategoride rekabetin zayıf olduğunu, hangi ürünün fiyatına göre güçlü olduğunu ve rakiplerin nasıl konumlandığını gösteren analizler.</p>
+  <div class="izgara i3">
+    <div class="kart"><div class="ikon">₺</div><h3>Fiyat ve kampanya takibi</h3><p>Taramalar arası fiyat değişimleri, 100 ml/100 g birim fiyat karşılaştırması, kampanya dağılımı ve olağandışı fiyat hareketleri.</p></div>
+    <div class="kart"><div class="ikon">!</div><h3>Fiyat alarmı</h3><p>Takip ettiğiniz ürün belirlediğiniz fiyatın altına düştüğünde ya da yüzde olarak değiştiğinde haberiniz olsun.</p></div>
+    <div class="kart"><div class="ikon">◎</div><h3>Rakip takip listesi</h3><p>Markaları, ürünleri ve kategorileri takibe alın. Ortak kategorilerde fiyat ve değerlendirme konumunuzu karşılaştırın.</p></div>
+    <div class="kart"><div class="ikon">▲</div><h3>Kategori fırsat skoru</h3><p>İlgisi yüksek, memnuniyeti düşük ya da az markanın paylaştığı alt kategorileri öne çıkaran, formülü açık bir skor.</p></div>
+    <div class="kart"><div class="ikon">★</div><h3>Ürün fırsat skoru</h3><p>Kendi kategorisi içinde puanı ve ilgisi yüksek, birim fiyatı düşük ürünleri sıralar.</p></div>
+    <div class="kart"><div class="ikon">AI</div><h3>Veriye dayalı AI danışman</h3><p>Her öneri hesaplanmış bir sayıya ve tarama kaynağına bağlanır. Kanıtı olmayan öneri üretilmez.</p></div>
+    <div class="kart"><div class="ikon">∴</div><h3>Makine öğrenmesi</h3><p>Ürün özelliği birliktelikleri (Apriori), K-Means segmentasyon, çapraz doğrulamalı regresyon ve anomali tespiti; performans metrikleriyle birlikte.</p></div>
+    <div class="kart"><div class="ikon">⇩</div><h3>Excel ve PDF rapor</h3><p>Filtrelediğiniz kapsamı tek tıkla rapora dönüştürün. Her rapor veri kaynağını ve tarama tarihini içerir.</p></div>
+    <div class="kart"><div class="ikon">⇄</div><h3>Trendyol satıcı entegrasyonu</h3><p>Kendi satıcı hesabınızı bağlayın; gerçek sipariş verinizle satış ve sepet analizi yapın.</p></div>
+  </div>
+</div></section>
+
+<section id="kimler" class="zemin"><div class="kap">
+  <div class="ust">Kimler için</div>
+  <h2>Kişisel bakım pazarında karar verenler için</h2>
+  <div class="izgara i3" style="margin-top:28px">
+    <div class="kart"><h3>Kozmetik ve dermokozmetik markaları</h3><p>Yeni ürün için kategori seçimi, fiyat konumlandırma ve rakip markaların kampanya stratejisini izleme.</p></div>
+    <div class="kart"><h3>Trendyol satıcıları</h3><p>Kendi siparişlerinizi pazar verisiyle yan yana görün; hangi ürünlerin birlikte satıldığını ve fiyatınızın kategoriye göre nerede durduğunu bilin.</p></div>
+    <div class="kart"><h3>Distribütörler ve ithalatçılar</h3><p>Portföye eklenecek marka ve ürün grubunu talep sinyali ve rekabet yoğunluğuna göre değerlendirin.</p></div>
+    <div class="kart"><h3>E-ticaret ve pazarlama ajansları</h3><p>Müşterileriniz için düzenli pazar raporu ve fiyat takibi; raporları Excel/PDF olarak paylaşın.</p></div>
+    <div class="kart"><h3>Girişimciler</h3><p>Pazara girmeden önce hangi alt kategoride boşluk olduğunu veriyle görün.</p></div>
+  </div>
+</div></section>
+
+<section id="veri"><div class="kap">
+  <div class="ust">Veri ve şeffaflık</div>
+  <h2>Verinin nereden geldiğini her zaman bilirsiniz</h2>
+  <div class="adim">
+    <div class="kart"><h3>Yetkili kaynaklar</h3><p>Trendyol satıcı API'si (kendi hesabınız) ve izin verilen kamu kategori sayfaları. Erişim kısıtlamaları aşılmaz; izin yoksa toplama durur.</p></div>
+    <div class="kart"><h3>Kayıtlı taramalar</h3><p>Her taramanın tarihi, kaynağı, kapsama oranı ve hata kayıtları saklanır.</p></div>
+    <div class="kart"><h3>Kalite kapısı</h3><p>Eksik ya da başarısız tarama, geçerli veri setinin üzerine yazılmaz. Eksik değerler sıfır kabul edilmez.</p></div>
+    <div class="kart"><h3>Açık terimler</h3><p>Değerlendirme ve favori sayıları ilgi göstergesidir, satış değildir. Gerçek satış yalnız bağlı satıcı hesabınızdan gelir.</p></div>
+  </div>
+  <div class="seffaf">DermaAI, Trendyol'un resmî bir ürünü değildir ve Trendyol ile bir ortaklığı yoktur. Trendyol adı, verinin kaynağını belirtmek için kullanılır.</div>
+</div></section>
+
+<section id="paketler" class="zemin"><div class="kap">
+  <div class="ust">Abonelik paketleri</div>
+  <h2>Ekibinizin büyüklüğüne göre seçin</h2>
+  <p class="giris">Tüm paketler 14 günlük deneme ile başlar. Fiyatlandırma, ihtiyacınıza göre demo görüşmesinde paylaşılır.</p>
+  <div class="izgara i3">
+    <div class="kart paket"><h3>Başlangıç</h3><div class="fiyat">Teklif alın</div>
+      <ul><li>1 kullanıcı</li><li>3 bakım bölgesi</li><li>25 takip öğesi, 10 fiyat alarmı</li><li>Kategori, ürün ve marka analizi</li><li>Excel rapor</li></ul>
+      <a class="btn btn-z" href="#demo" data-paket="Başlangıç">Demo talep et</a></div>
+    <div class="kart paket one"><h3>Profesyonel <span class="rozet">En kapsamlı ekip paketi</span></h3><div class="fiyat">Teklif alın</div>
+      <ul><li>5 kullanıcı</li><li>Tüm 11 bakım bölgesi</li><li>250 takip öğesi, 100 fiyat alarmı</li><li>Yapay zeka analiz merkezi ve AI danışman</li><li>Excel ve PDF rapor</li><li>Trendyol satıcı API bağlantısı</li></ul>
+      <a class="btn btn-z" href="#demo" data-paket="Profesyonel">Demo talep et</a></div>
+    <div class="kart paket"><h3>Kurumsal</h3><div class="fiyat">Teklif alın</div>
+      <ul><li>Sınırsız kullanıcı ve takip</li><li>REST API erişimi</li><li>Özel kategori kapsamı</li><li>Kurulum ve eğitim desteği</li></ul>
+      <a class="btn btn-z" href="#demo" data-paket="Kurumsal">Bize ulaşın</a></div>
+  </div>
+</div></section>
+
+<section id="demo"><div class="kap demo">
+  <div>
+    <div class="ust">Demo</div>
+    <h2>Panelin sizin kategorinizde nasıl çalıştığını görün</h2>
+    <p class="giris">Formu doldurun; ilgilendiğiniz bakım bölgesi için canlı bir demo planlayalım.</p>
+  </div>
+  <form id="demoForm" data-api="">
+    <div><label for="ad">Ad soyad</label><input id="ad" name="ad_soyad" required maxlength="200" autocomplete="name"></div>
+    <div><label for="sirket">Şirket</label><input id="sirket" name="sirket" maxlength="200" autocomplete="organization"></div>
+    <div class="tam"><label for="eposta">İş e-postası</label><input id="eposta" name="eposta" type="email" required autocomplete="email"></div>
+    <div class="tam"><label for="mesaj">İlgilendiğiniz kategoriler ve beklentiniz</label><textarea id="mesaj" name="mesaj" maxlength="4000"></textarea></div>
+    <div class="tam"><button class="btn btn-z" type="submit">Demo talep et</button> <span id="durum" role="status"></span></div>
+  </form>
+</div></section>
+
+<footer><div class="kap">
+  <span>© 2026 DermaAI · Beauty Market Intelligence</span>
+  <span>Trendyol ile bağlantılı ya da onaylı değildir.</span>
+</div></footer>
+
+<script>
+  // Demo formu: data-api özniteliğine API adresi yazılırsa POST /demo-talebi uç noktasına gönderir.
+  const form = document.getElementById('demoForm');
+  const durum = document.getElementById('durum');
+  document.querySelectorAll('[data-paket]').forEach(a => a.addEventListener('click', () => {
+    const m = document.getElementById('mesaj');
+    if (!m.value) m.value = a.dataset.paket + ' paketiyle ilgileniyorum.';
+  }));
+  form.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const veri = Object.fromEntries(new FormData(form).entries());
+    const api = form.dataset.api;
+    if (!api) { durum.textContent = 'Demo formu henüz bir sunucuya bağlanmadı (data-api boş).'; durum.style.color = '#B45309'; return; }
+    durum.textContent = 'Gönderiliyor…'; durum.style.color = '#64748B';
+    try {
+      const r = await fetch(api.replace(/\/$/, '') + '/demo-talebi', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(veri) });
+      if (!r.ok) throw new Error((await r.json()).detail || r.status);
+      form.reset(); durum.textContent = 'Teşekkürler, talebiniz alındı.'; durum.style.color = '#047857';
+    } catch (err) { durum.textContent = 'Gönderilemedi: ' + err.message; durum.style.color = '#DC2626'; }
+  });
+</script>
+</body>
+</html>

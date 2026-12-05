@@ -1,0 +1,16 @@
+[project]
+name = "dermaai"
+version = "0.3.0"
+description = "Trendyol güzellik ve kişisel bakım pazarı için B2B pazar istihbaratı"
+requires-python = ">=3.11"
+
+[tool.setuptools.packages.find]
+include = ["dermaai*"]
+
+[tool.setuptools.package-data]
+"dermaai.reports" = ["fonts/*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-ra"
+filterwarnings = ["ignore::DeprecationWarning"]

@@ -1,0 +1,60 @@
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-dermaai}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-dermaai}
+      POSTGRES_DB: ${POSTGRES_DB:-dermaai}
+    volumes: [pgdata:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-dermaai}"]
+      interval: 5s
+      retries: 10
+
+  migrate:
+    build: .
+    env_file: .env
+    environment:
+      DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-dermaai}:${POSTGRES_PASSWORD:-dermaai}@db:5432/${POSTGRES_DB:-dermaai}
+    command: ["alembic", "upgrade", "head"]
+    depends_on:
+      db: {condition: service_healthy}
+
+  api:
+    build: .
+    env_file: .env
+    environment:
+      DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-dermaai}:${POSTGRES_PASSWORD:-dermaai}@db:5432/${POSTGRES_DB:-dermaai}
+    command: ["uvicorn", "dermaai.api.main:app", "--host", "0.0.0.0", "--port", "8000"]
+    ports: ["8000:8000"]
+    depends_on:
+      migrate: {condition: service_completed_successfully}
+
+  ui:
+    build: .
+    env_file: .env
+    environment:
+      DERMAAI_API_URL: http://api:8000
+    command: ["streamlit", "run", "dermaai/ui/app.py", "--server.port", "8501", "--server.address", "0.0.0.0"]
+    ports: ["8501:8501"]
+    depends_on: [api]
+
+  worker:
+    build: .
+    env_file: .env
+    environment:
+      DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-dermaai}:${POSTGRES_PASSWORD:-dermaai}@db:5432/${POSTGRES_DB:-dermaai}
+      RAW_DATA_DIR: /app/data/raw
+    command: ["python", "-m", "dermaai.cli", "worker"]
+    volumes: [rawdata:/app/data/raw]
+    depends_on:
+      migrate: {condition: service_completed_successfully}
+
+  landing:
+    image: nginx:1.27-alpine
+    volumes: ["./landing:/usr/share/nginx/html:ro"]
+    ports: ["8080:80"]
+
+volumes:
+  pgdata:
+  rawdata:
