@@ -39,3 +39,38 @@ Denetim tarihi: 4 Aralık 2026. Bulgular önem sırasına göre listelenmiştir.
 
 - Türkçe karakterli dosya adları ve emoji sayfa adları bazı ortamlarda sorun çıkarabiliyordu. ✅ ASCII dosya adları kullanılıyor.
 - `arsiv/cilt_bakim_kurallari.csv` (eski INCI kuralları) uygulamada kullanılmıyor. Repoda arşiv olarak bırakıldı.
+
+---
+
+# Tur 2: Production sertleştirme denetimi (5 Aralık 2026)
+
+## Bu turda bulunan ve düzeltilen sorunlar
+
+| Önem | Bulgu | Durum |
+|---|---|---|
+| 🔴 | **Kullanıcı kendine ücretli plan verebiliyordu.** `POST /plan/{kod}` sahibin planını ödeme olmadan değiştiriyordu. | ✅ Uç nokta kaldırıldı. Plan talebi yetki vermiyor; plan yalnız onaylı ödemeyle (imzalı webhook ya da yönetici CLI) etkinleşiyor. Test: `test_kullanici_kendini_ucretli_plana_yukseltemez`. |
+| 🔴 | **Robots uyumsuz eski veri ticari analizlerde aktif veri olarak kullanılıyordu.** | ✅ Karantinaya alındı (`scans.karantina`). Gerçek modda görünmüyor, yalnız etiketli Demo modunda gösteriliyor, alarm tetiklemiyor. |
+| 🔴 | **Silme işlemleri başka organizasyonun kaydında sessizce başarılı görünüyordu.** İşlem yapılmıyordu ama 200 dönüyordu. Tarama listesinde başka müşterilerin satıcı senkron kayıtları görünüyordu. | ✅ 404 dönüyor; satıcı senkronları yalnız sahibine görünüyor. İzolasyon testleri eklendi. |
+| 🟠 | Loglarda gizli bilgi koruması yoktu (Uvicorn erişim logu, istisna metinleri). | ✅ JSON log, `GizliFiltre` (parola, jeton, API anahtarı, e-posta, telefon), istek kimliği, genel hata yakalayıcı. Doğrulama hatası girilen değeri yansıtmıyor. CI'da Docker loglarında gizli bilgi taraması yapılıyor. |
+| 🟠 | Hız sınırı yoktu (kaba kuvvet ile giriş denemesi, demo form spam'i). | ✅ Yol bazlı kayan pencere sınırı, `Retry-After` başlığı, landing'de bot tuzağı. |
+| 🟠 | Sağlık/hazırlık uçları ve konteyner sağlık kontrolleri yoktu. | ✅ `/saglik`, `/hazir` ve tüm compose servislerinde healthcheck. |
+| 🟠 | LLM maliyeti ve kotası izlenmiyordu; veri yokken de çağrı yapılabiliyordu. | ✅ `llm_usage` tablosu (token, maliyet, süre, hata türü), plan bazlı aylık kota; veri yoksa çağrı yapılmıyor. |
+| 🟡 | Deneme süresi bittiğinde erişim kesilmiyordu. | ✅ `AbonelikGerekli` → 402. |
+| 🟡 | İlk alarm kuralında kayan nokta hatası (Tur 1'de düzeltildi) ve takip listesi limiti hatası. | ✅ |
+
+## Kalan eksikler ve production riskleri (önem sırasıyla)
+
+| # | Önem | Risk | Öneri |
+|---|---|---|---|
+| R1 | 🔴 | **Gerçek veri kaynağı henüz yok.** Kamu toplama kapalı (izin doğrulanmadı), satıcı API istemcisi gerçek bir hesapla hiç test edilmedi. Ürün şu an yalnız Demo veriyle gösterilebiliyor. | Bir pilot satıcıdan API anahtarı alıp `sync-seller` ile doğrulayın. Kamu verisi için Trendyol'dan yazılı izin ya da resmi bir veri ortaklığı arayın. |
+| R2 | 🔴 | **Ödeme sağlayıcısı yok.** Ücretli planlar yalnız manuel onayla açılıyor. | iyzico ya da PayTR adaptörü (`OdemeSaglayici`), fatura (e-Arşiv) entegrasyonu. |
+| R3 | 🔴 | **Hukuki uyum (KVKK) belgeleri yok:** aydınlatma metni, açık rıza, veri işleme envanteri, satıcı verisi için veri işleme sözleşmesi, kullanım koşulları. | Hukuk danışmanıyla hazırlayın. Landing'deki demo formuna aydınlatma metni bağlantısı ekleyin. |
+| R4 | 🟠 | **Git geçmişinde kişisel telefon numarası duruyor.** | [GIT_GECMISI_TEMIZLIK.md](GIT_GECMISI_TEMIZLIK.md) planı; onayınızla uygulanır. |
+| R5 | 🟠 | Hız sınırı süreç içi. Birden fazla API kopyasında sınır kopya başına uygulanır. | Redis tabanlı sınırlayıcı. |
+| R6 | 🟠 | Parola sıfırlama, e-posta doğrulama ve 2FA yok. JWT iptal listesi yok (8 saat geçerli). | E-posta servisi (SES/Postmark) ve sıfırlama akışı; kısa ömürlü erişim jetonu + yenileme jetonu. |
+| R7 | 🟠 | Streamlit arayüzü yüksek eşzamanlı kullanıcıda ölçeklenmez; oturum durumu sunucu belleğinde tutuluyor. | Plan gereği ikinci aşamada React. API hazır. |
+| R8 | 🟡 | Hata izleme (Sentry vb.) ve metrik (Prometheus) entegrasyonu yok; yalnız yapılandırılmış loglar var. | Sentry SDK'sı, `/metrics` ucu. |
+| R9 | 🟡 | Yedekler aynı sunucuda tutuluyor; şifreli ve sunucu dışı yedek otomasyonu yok. | `restic` ile S3 (SSE) ve aylık geri yükleme provası. |
+| R10 | 🟡 | Ürün adından içerik çıkarımı ve birim fiyat ayrıştırması sezgisel. Karma setlerde birim fiyat hesaplanmıyor. | Satıcı API'sinden barkod ve ölçü alanlarıyla doğrulama. |
+| R11 | 🟡 | `requirements.txt` aralık sürümlerle tanımlı; kilit dosyası yok. Bağımlılık açığı taraması yapılmıyor. | `pip-tools`/`uv lock`, Dependabot, `pip-audit`. |
+| R12 | 🔵 | Fiyatlar varsayım (bkz. [FIYATLANDIRMA.md](FIYATLANDIRMA.md)). | Müşteri görüşmeleriyle doğrulayın. |

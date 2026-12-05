@@ -87,6 +87,17 @@ jobs:
         run: |
           pip install requests
           python scripts/e2e_smoke.py
+      - name: Ekran görüntüleri (masaüstü + mobil)
+        continue-on-error: true
+        run: |
+          pip install playwright && python -m playwright install --with-deps chromium
+          python scripts/ekran_goruntusu.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ekran-goruntuleri
+          path: ekran/
+          if-no-files-found: ignore
       - name: Yedekle → veri ekle → geri yükle → doğrula
         run: |
           ./scripts/yedekle.sh backups
