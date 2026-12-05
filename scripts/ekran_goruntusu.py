@@ -23,7 +23,14 @@ def ui_turu(sayfa, onek):
     sayfa.get_by_role("button", name="Hesap oluştur").click()
     sayfa.wait_for_timeout(6000)
     sayfa.screenshot(path=f"{CIKTI}/{onek}_1_gercek_bos.png", full_page=True)
-    sayfa.get_by_text("Demo veri").first.click()
+    etiket = sayfa.locator("label").filter(has_text="Demo veri").first
+    if not etiket.is_visible():  # mobilde kenar çubuğu kapalıdır
+        for secici in ['[data-testid="stExpandSidebarButton"]', '[data-testid="stSidebarCollapsedControl"] button']:
+            if sayfa.locator(secici).count():
+                sayfa.locator(secici).first.click()
+                sayfa.wait_for_timeout(1000)
+                break
+    etiket.click(timeout=15000)
     sayfa.wait_for_timeout(9000)
     sayfa.screenshot(path=f"{CIKTI}/{onek}_2_pazar_demo.png", full_page=True)
     for yol, ad in [("takip", "3_takip"), ("danisman", "4_danisman"), ("hesap", "5_hesap")]:
@@ -32,15 +39,42 @@ def ui_turu(sayfa, onek):
         sayfa.screenshot(path=f"{CIKTI}/{onek}_{ad}.png", full_page=True)
 
 
+def guvenli(ad, fn, *a):
+    try:
+        fn(*a)
+    except Exception as e:  # bir görünüm başarısız olsa da diğerleri alınsın
+        print(f"[{ad}] ekran görüntüsü alınamadı: {type(e).__name__}: {str(e)[:200]}")
+
+
 with sync_playwright() as p:
     t = p.chromium.launch()
     masa = t.new_page(viewport={"width": 1440, "height": 900})
-    ui_turu(masa, "masaustu")
+    guvenli("masaustu", ui_turu, masa, "masaustu")
     mobil = t.new_page(viewport={"width": 390, "height": 844}, device_scale_factor=2, is_mobile=True, has_touch=True)
-    ui_turu(mobil, "mobil")
+    guvenli("mobil", ui_turu, mobil, "mobil")
     for ad, sayfa in [("masaustu", masa), ("mobil", mobil)]:
         sayfa.goto(LANDING)
         sayfa.wait_for_timeout(1500)
         sayfa.screenshot(path=f"{CIKTI}/landing_{ad}.png", full_page=True)
     t.close()
 print("Ekran görüntüleri:", sorted(os.listdir(CIKTI)))
+
+
+# Artifact indirilemeyen ortamlar için: küçültülmüş JPEG'leri loga base64 olarak yaz.
+if os.getenv("EKRAN_LOGA_YAZ") == "1":
+    import base64
+    import io
+
+    from PIL import Image
+    for ad in sorted(os.listdir(CIKTI)):
+        im = Image.open(os.path.join(CIKTI, ad)).convert("RGB")
+        genislik = 720 if not ad.startswith("mobil") else 390
+        im = im.resize((genislik, int(im.height * genislik / im.width)))
+        im = im.crop((0, 0, im.width, min(im.height, 2600)))
+        tampon = io.BytesIO()
+        im.save(tampon, "JPEG", quality=55)
+        print(f"===EKRAN {ad}===")
+        veri = base64.b64encode(tampon.getvalue()).decode()
+        for i in range(0, len(veri), 4000):
+            print("EKRANB64 " + veri[i:i + 4000])
+        print(f"===SON {ad}===")

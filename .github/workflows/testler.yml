@@ -90,8 +90,8 @@ jobs:
       - name: Ekran görüntüleri (masaüstü + mobil)
         continue-on-error: true
         run: |
-          pip install playwright && python -m playwright install --with-deps chromium
-          python scripts/ekran_goruntusu.py
+          pip install playwright pillow && python -m playwright install --with-deps chromium
+          EKRAN_LOGA_YAZ=1 python scripts/ekran_goruntusu.py
       - uses: actions/upload-artifact@v4
         if: always()
         with:
