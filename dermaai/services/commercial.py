@@ -15,13 +15,13 @@ TAKIP_TURLERI = ("urun", "marka", "kategori")
 def takip_ekle(s: Session, organizasyon_id: int, tur: str, referans: str, etiket: str | None = None) -> TakipOgesi:
     if tur not in TAKIP_TURLERI:
         raise ValueError("Takip türü urun, marka ya da kategori olmalı.")
+    mevcut = s.scalar(select(TakipOgesi).where(TakipOgesi.organizasyon_id == organizasyon_id, TakipOgesi.tur == tur,
+                                               TakipOgesi.referans == str(referans)))
+    if mevcut:  # zaten takipteyse limit sayılmaz
+        return mevcut
     org = s.get(Organizasyon, organizasyon_id)
     sayi = s.scalar(select(func.count()).select_from(TakipOgesi).where(TakipOgesi.organizasyon_id == organizasyon_id))
     plans.limit_kontrol(org.plan_kodu, "takip", sayi)
-    mevcut = s.scalar(select(TakipOgesi).where(TakipOgesi.organizasyon_id == organizasyon_id, TakipOgesi.tur == tur,
-                                               TakipOgesi.referans == str(referans)))
-    if mevcut:
-        return mevcut
     o = TakipOgesi(organizasyon_id=organizasyon_id, tur=tur, referans=str(referans), etiket=etiket)
     s.add(o)
     s.flush()
