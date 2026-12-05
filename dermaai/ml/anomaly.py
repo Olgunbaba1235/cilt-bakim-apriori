@@ -1,0 +1,56 @@
+"""Anomali tespiti.
+
+1) Fiyat anomalisi (tek tarama): Ürünün birim fiyatı (yoksa fiyatı) kendi yaprak kategorisinin
+   medyanından robust z-skoruna (MAD) göre çok uzaksa işaretlenir. Açıklanabilir olduğu için birincil yöntem.
+2) Çok değişkenli anomali: IsolationForest (Pipeline içinde ölçekleme) fiyat, puan, ilgi ve indirim
+   birlikte değerlendirilir. Yardımcı sinyaldir.
+3) Değişim anomalisi (iki tarama): fiyat değişimi tüm değişimlerin dağılımına göre aşırıysa işaretlenir.
+"""
+from __future__ import annotations
+
+import numpy as np
+import pandas as pd
+from sklearn.ensemble import IsolationForest
+from sklearn.pipeline import Pipeline
+from sklearn.preprocessing import StandardScaler
+
+
+def _robust_z(s: pd.Series) -> pd.Series:
+    med = s.median()
+    mad = (s - med).abs().median()
+    if not mad or np.isnan(mad):
+        return pd.Series(np.nan, index=s.index)
+    return 0.6745 * (s - med) / mad
+
+
+def fiyat_anomalileri(df: pd.DataFrame, esik: float = 3.5, min_grup: int = 8) -> pd.DataFrame:
+    d = df.dropna(subset=["fiyat"]).copy()
+    d["olcu"] = np.where(d["birim_fiyat_100"].notna(), d["birim_fiyat_100"], d["fiyat"])
+    d["olcu_turu"] = np.where(d["birim_fiyat_100"].notna(), "birim fiyat (100 ml/g)", "fiyat")
+    d = d[d["olcu"] > 0]
+    d["z"] = np.nan
+    for (_, _tur), g in d.groupby(["yaprak_kategori", "olcu_turu"]):
+        if len(g) >= min_grup:
+            d.loc[g.index, "z"] = _robust_z(np.log(g["olcu"]))
+    d = d[d["z"].abs() >= esik]
+    d["yon"] = np.where(d["z"] > 0, "kategoriye göre çok pahalı", "kategoriye göre çok ucuz")
+    return d.sort_values("z", key=np.abs, ascending=False)
+
+
+def cok_degiskenli(df: pd.DataFrame, oran: float = 0.03, seed: int = 42) -> pd.DataFrame:
+    d = df.dropna(subset=["fiyat", "puan", "puan_sayisi", "indirim_orani"])
+    d = d[d["fiyat"] > 0]
+    if len(d) < 50:
+        return d.iloc[0:0]
+    X = np.column_stack([np.log(d["fiyat"]), d["puan"], np.log1p(d["puan_sayisi"]), d["indirim_orani"]])
+    boru = Pipeline([("olcek", StandardScaler()), ("if", IsolationForest(contamination=oran, random_state=seed))]).fit(X)
+    skor = -boru.decision_function(X)
+    return d.assign(anomali_skoru=skor)[boru.predict(X) == -1].sort_values("anomali_skoru", ascending=False)
+
+
+def degisim_anomalileri(degisimler: pd.DataFrame, esik: float = 3.5) -> pd.DataFrame:
+    d = degisimler.dropna(subset=["fiyat_degisim_yuzde"]).copy()
+    if len(d) < 20:
+        return d.iloc[0:0]
+    d["z"] = _robust_z(d["fiyat_degisim_yuzde"])
+    return d[d["z"].abs() >= esik].sort_values("z", key=np.abs, ascending=False)

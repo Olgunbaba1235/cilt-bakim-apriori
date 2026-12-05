@@ -1,56 +1,46 @@
-# ⚡ NEXUS AI: Enterprise E-Commerce Intelligence & Decision Suite (v7.0)
+# ◆ DermaAI: Beauty & Skincare Market Intelligence Platform
 
-<div align="center">
+Kozmetik markaları, distribütörler ve e-ticaret satıcıları için Trendyol güzellik ve kişisel bakım pazarı istihbaratı. Platform; fiyat, rakip, kategori ve ürün fırsatlarını, ayrıca bağlı satıcı hesabının **gerçek satış** verisini yüz, göz çevresi, dudak, vücut, güneş, el, ayak, banyo, duş, bakım yağları ve bakım setleri bölgelerinde analiz eder.
 
-[![Python](https://img.shields.io/badge/Python-3.10%2B-blue?style=for-the-badge&logo=python&logoColor=white)](https://www.python.org/)
-[![Streamlit](https://img.shields.io/badge/Streamlit-Cloud-FF4B4B?style=for-the-badge&logo=streamlit&logoColor=white)](https://streamlit.io)
-[![Scikit-Learn](https://img.shields.io/badge/Scikit--Learn-Machine%2520Learning-F7931E?style=for-the-badge&logo=scikit-learn&logoColor=white)](https://scikit-learn.org/)
-[![Plotly](https://img.shields.io/badge/Plotly-Interactive%2520Analytics-3F4F75?style=for-the-badge&logo=plotly&logoColor=white)](https://plotly.com/)
-[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg?style=for-the-badge)](https://opensource.org/licenses/MIT)
+> **Veri ilkeleri**
+> - Kaynaklar: Trendyol satıcı API'si (müşterinin kendi yetkili verisi) ve izin verilmiş Trendyol kamu sayfaları. Sentetik, rastgele ya da sahte "canlı" veri kullanılmaz.
+> - Kamu toplayıcı **varsayılan olarak kapalıdır**. Açıldığında robots.txt'yi her taramada denetler; erişim engellenirse durur.
+> - **İlgi göstergesi ≠ satış ≠ tahmin.** Değerlendirme ve favori sayıları ilgi göstergesidir. Gerçek satış yalnız bağlı satıcı hesabından gelir. Skorlar ve model çıktıları sezgisel ya da tahmindir.
+> - Apriori sonuçları kamu verisinde **ürün özelliği birlikteliğidir**, müşteri sepeti değildir.
+> - Eski 864 ürünlük tarama **karantinadadır**: silinmedi, ticari analizlerde kullanılmaz, yalnız "Demo veri" modunda etiketli gösterilir.
 
-</div>
+## Ürün
 
----
+| Bölüm | İçerik |
+|---|---|
+| Pazar özeti | Bölge özeti, fırsat skoru en yüksek alt kategoriler |
+| Rakip analizi | Değerlendirme payı, rakip karşılaştırma, ortak kategorilerde fiyat konumu |
+| Ürün ve fiyat takibi | Arama, takip listesi, fiyat alarmı, fiyat değişimleri, fiyat anomalileri |
+| Satış analitiği | Bağlı Trendyol satıcı hesabının gerçek ciro, adet ve sipariş verisi |
+| AI danışmanı | Kanıtlı içgörüler (ilgi / satış / skor ayrımıyla), isteğe bağlı dil modeli yorumu, model ayrıntıları |
+| Raporlar | Excel ve PDF rapor, takip listesi |
+| Hesap ayarları | Abonelik, kullanıcılar ve roller, veri kaynakları ile tarama kalitesi, AI kullanımı (token ve maliyet) |
 
-## 💎 Proje Hakkında (About)
-**NEXUS AI**, e-ticaret operasyonlarını uçtan uca optimize etmek amacıyla geliştirilmiş, yapay zeka destekli **Kurumsal Karar Destek ve Veri Mühendisliği Platformudur**. Statik veri setleri yerine dış kaynaklardan ve **Trendyol** alt yapısından otonom veri çeken, gelişmiş veri ön eleme (ETL) adımlarından geçiren ve çok katmanlı makine öğrenmesi modelleri koşturan hibrit bir ekosistemdir.
+Paketler: **Starter**, **Professional** ve **Enterprise**. Limitler backend'de uygulanır. Ücretli plan yalnız onaylanmış ödemeyle etkinleşir (bkz. [FIYATLANDIRMA.md](docs/FIYATLANDIRMA.md)).
 
----
+## Mimari
 
-## 🏗️ 12 Devasa Kurumsal Modül & Özellik Seti
+```
+collectors → processing → db (SQLAlchemy + Alembic) → ml / analytics → viz / reports → services → api (FastAPI) / ui (Streamlit)
+```
 
-1. **🕷️ Canlı Web Scraping & ETL Hattı:** Python `requests` ve `BeautifulSoup` ile e-ticaret sunucularından canlı SKU'ları çeker; medyan ataması (`Imputation`) ve **IQR (Çeyrekler Açıklığı)** yöntemiyle aykırı değerleri (`outliers`) temizler.
-2. **📊 Gelişmiş Görsel Veri Keşfi (EDA):** Pearson Korelasyon Isı Haritası (`Heatmap`), Şehir Bazlı Kemancı Grafikleri (`Violin Plot`) ve Türkiye Hiyerarşik Ciro Haritaları (`Treemap`).
-3. **👥 3 Boyutlu RFM & Radar Segmentasyonu:** Müşterileri site içi aktif süre, sıklık ve harcama metriklerine göre `K-Means` ile kümeleyip 3B uzayda ve 5 boyutlu Radar (Spider) grafiğinde analiz eder.
-4. **🎯 Kampanya Ciro Tahmini:** `Random Forest Regressor` modeli ile müşterilerin gelecek kampanyalarda bırakacağı potansiyel ciroyu (TL) tahmin eden interaktif simülatör.
-5. **📈 Teknoloji & Cilt Bakımı Çapraz Regresyonu:** İki kategori arasındaki doğrusal/polinomiyal regresyon denklemlerini ($Y = \beta_0 + \beta_1 X$), Pearson korelasyonunu ($r$) ve $R^2$ açıklayıcılık oranını matematiksel olarak modeller.
-6. **🧪 Apriori Tavsiye Motoru:** Cilt bakımı bileşenleri (*Niacinamide, Retinol, Hyaluronic Acid vb.*) arasındaki kimyasal ve ticari sinerjiyi **Support, Confidence ve Lift** metrikleriyle çözer.
-7. **💬 NLP Duygu Analizi & Sahte Bot Avcısı:** Müşteri yorumlarını doğal dil işleme ile tarar; `Isolation Forest` denetimsiz anomali tespitiyle şüpheli bot/manipülasyon saldırılarını saptar.
-8. **💸 AI Dinamik Fiyatlandırma:** Fiyat elastikiyeti formülüyle indirim/zam oranlarının net kâra ve satış adetlerine etkisini hesaplayıp maksimum kâr noktasını bulur.
-9. **📦 Akıllı Stok & Tedarik Radarı:** Ürünlerin günlük erime hızına (`Burn Rate`) göre kaç gün sonra tükeneceğini hesaplayıp kritik stok alarmları üretir.
-10. **⚖️ A/B Kampanya Hipotez Testi:** Pazarlama kurgularının dönüşüm oranlarını Z-Testi ve p-value istatistiksel anlamlılık motoruyla test eder.
-11. **⚔️ BuyBox Rakip Fiyat İstihbaratı:** Trendyol, Hepsiburada ve Amazon Türkiye fiyatlarını kıyaslayıp en avantajlı satıcı (BuyBox) stratejisini önerir.
-12. **🤖 AI Reçete Danışmanı & Kohort (Cohort) Retention:** Kullanıcı bütçesine özel sepet reçetesi üretir ve müşteri elde tutma oranlarını üçgen ısı haritasıyla gösterir.
-13. **🟠 Otonom Trendyol Canlı Scraper:** Trendyol DOM yapısını (`div.p-card-wrppr`) tarayan ve hibrit önbellek akışıyla çalışan otonom fiyat takip daemon'u.
+Ayrıntılar: [MIMARI.md](docs/MIMARI.md) · Geliştirme: [KURULUM.md](docs/KURULUM.md) · Üretim: [DEPLOYMENT.md](docs/DEPLOYMENT.md) · Denetim ve riskler: [DENETIM.md](docs/DENETIM.md) · Git geçmişi temizlik planı: [GIT_GECMISI_TEMIZLIK.md](docs/GIT_GECMISI_TEMIZLIK.md)
 
----
-
-## 🛠️ Kullanılan Teknolojiler & Kütüphaneler
-* **Programming Language:** Python 3.10+
-* **Web Framework:** Streamlit Cloud
-* **Data Manipulation & Analysis:** Pandas, NumPy
-* **Machine Learning:** Scikit-Learn (K-Means, Random Forest, Linear Regression, Isolation Forest)
-* **Web Scraping:** Requests, BeautifulSoup4
-* **Data Visualization:** Plotly (Express & Graph Objects)
-
----
-
-## 🚀 Yerel Çalıştırma (Quick Start)
-
-Depoyu klonlayın ve bağımlılıkları yükleyin:
+## Hızlı başlangıç
 
 ```bash
-git clone [https://github.com/KULLANICI_ADINIZ/cilt-bakim-apriori.git](https://github.com/KULLANICI_ADINIZ/cilt-bakim-apriori.git)
-cd cilt-bakim-apriori
-pip install -r requirements.txt
-streamlit run app.py
+cp .env.example .env        # SECRET_KEY, FERNET_KEY, POSTGRES_PASSWORD doldurun
+docker compose up -d --build
+# Arayüz :8501 · API :8000/docs · Landing :8080
+```
+
+## Güvenlik özeti
+
+JWT ve rol tabanlı yetkilendirme · organizasyon bazında veri izolasyonu (otomatik testlerle) · ücretli plan yalnız ödeme onayıyla · imzalı ödeme webhook'u · hız sınırı · maskelenmiş JSON loglar (parola, jeton, API anahtarı, e-posta, telefon yazılmaz) · Fernet ile şifrelenmiş satıcı API anahtarları · istek kimliği.
+
+DermaAI, Trendyol'un resmî bir ürünü değildir ve Trendyol ile bağlantılı değildir.
