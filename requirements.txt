@@ -1,7 +1,22 @@
-streamlit
-pandas
-numpy
-scikit-learn
-plotly
-requests
-beautifulsoup4
+# Çekirdek
+pandas>=2.2,<4
+numpy>=1.26,<3
+scikit-learn>=1.5,<2
+requests>=2.32,<3
+# Veritabanı
+SQLAlchemy>=2.0.30,<3
+alembic>=1.13,<2
+psycopg[binary]>=3.2,<4
+# API
+fastapi>=0.115,<1
+uvicorn[standard]>=0.30,<1
+pydantic>=2.7,<3
+PyJWT>=2.9,<3
+cryptography>=43
+# Arayüz ve görselleştirme
+streamlit>=1.50,<2
+plotly>=5.24,<7
+# Raporlama
+XlsxWriter>=3.2,<4
+openpyxl>=3.1,<4
+reportlab>=4.2,<6
