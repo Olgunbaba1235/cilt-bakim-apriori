@@ -1,1 +1,8 @@
 scripts/*.sh text eol=lf
+# Surum paketine (git archive) girmeyenler: karantinadaki eski veri ve turevleri. Depoda ve gecmiste korunur.
+data/legacy export-ignore
+data/legacy/** export-ignore
+arsiv export-ignore
+arsiv/** export-ignore
+# VPS betikleri Linux satır sonu ister.
+deploy/vps/** text eol=lf

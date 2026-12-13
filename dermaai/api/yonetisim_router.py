@@ -3,6 +3,7 @@ main.py'nin sonunda içe aktarılır (satis_router ile aynı desen)."""
 from __future__ import annotations
 
 from fastapi import APIRouter, HTTPException, Query
+from fastapi.responses import FileResponse
 
 from .. import governance
 from ..acik_veri import obf
@@ -67,7 +68,16 @@ def acik_veri_durum(k: Kul):
 
 @router.get("/acik-veri/ara", tags=["acik-veri"])
 def acik_veri_ara(k: Kul, q: str = Query(min_length=2, max_length=80)):
-    return js({"sonuclar": _obf(lambda: obf.ara(q))})
+    return js({"sonuclar": _obf(lambda: obf.ara(q)), **obf.atif_bilgisi()})
+
+
+@router.get("/acik-veri/dagitim", tags=["acik-veri"])
+def acik_veri_dagitim(k: Kul):
+    """ODbL 4.6 sunumu: her plandaki kullanıcıya ücretsiz, makinece okunur kopya."""
+    yol = _obf(obf.dagitim_dosyasi)
+    if yol is None:
+        raise HTTPException(404, "Açık veri kütüphanesi henüz yüklenmedi.")
+    return FileResponse(yol, media_type="application/vnd.sqlite3", filename="open_beauty_facts_dermaai_odbl.sqlite3")
 
 
 @router.get("/acik-veri/urun/{barkod}", tags=["acik-veri"])
@@ -75,5 +85,5 @@ def acik_veri_urun(barkod: str, k: Kul):
     u = _obf(lambda: obf.urun(barkod))
     if u is None:
         raise HTTPException(404, "Bu barkod açık veri kütüphanesinde yok.")
-    return js({"urun": u, "benzerler": _obf(lambda: obf.benzer(barkod)),
+    return js({"urun": u, "benzerler": _obf(lambda: obf.benzer(barkod)), **obf.atif_bilgisi(),
                "not": "Benzerlik yalnız beyan edilen içerik listesine dayanır; etkinlik, güvenlik veya tıbbi uygunluk değerlendirmesi değildir."})

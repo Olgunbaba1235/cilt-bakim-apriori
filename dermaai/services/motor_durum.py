@@ -90,12 +90,28 @@ def motoru_durdur(env=None) -> list[str]:
     from pathlib import Path
     env = os.environ if env is None else env
     klasor = str(env.get("DERMAAI_MOTOR_KLASOR") or "").strip()
-    if not klasor or not Path(klasor).is_dir():
-        return []
-    hedef = Path(klasor) / "state" / "live" / "STOP"
-    try:
-        hedef.parent.mkdir(parents=True, exist_ok=True)
-        hedef.write_text("DermaAI kaynak kaydından durduruldu", "utf-8")
-    except OSError:          # salt okunur bağlanmış klasör (konteyner): çağıran uyarır
-        return []
-    return [str(hedef)]
+    hedefler = [Path(klasor) / "state" / "live" / "STOP"] if klasor and Path(klasor).is_dir() else []
+    # Konteyner kurulumunda motor klasörü salt okunurdur; motor bu ortak işareti ENGINE_EXTERNAL_STOP ile okur (her modda durur).
+    isaret = str(env.get("DERMAAI_MOTOR_STOP_DOSYASI") or "").strip()
+    hedefler += [Path(isaret)] if isaret else []
+    yazilan = []
+    for hedef in hedefler:
+        try:
+            hedef.parent.mkdir(parents=True, exist_ok=True)
+            hedef.write_text("DermaAI kaynak kaydından durduruldu", "utf-8")
+            yazilan.append(str(hedef))
+        except OSError:          # salt okunur bağlanmış klasör: çağıran, hiçbiri yazılamadıysa uyarır
+            pass
+    return yazilan
+
+
+def motor_isaretini_kaldir(env=None) -> bool:
+    """Yalnız konteyner durdurma işaretini kaldırır; motorun kendi STOP dosyasına dokunmaz."""
+    import os
+    from pathlib import Path
+    env = os.environ if env is None else env
+    isaret = str(env.get("DERMAAI_MOTOR_STOP_DOSYASI") or "").strip()
+    if not isaret or not Path(isaret).is_file():
+        return False
+    Path(isaret).unlink()
+    return True

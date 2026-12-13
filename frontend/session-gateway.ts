@@ -1,6 +1,7 @@
 import type { IncomingMessage, ServerResponse } from "node:http";
 
-export function sessionGateway(mode: "demo" | "gercek", target: URL, origins: string[]) {
+export function sessionGateway(mode: "demo" | "gercek", target: URL, origins: string[],
+                               clientIp: (req: IncomingMessage) => string = (req) => req.socket.remoteAddress ?? "") {
   const cookieName = `dermaai_${mode}_session`;
   const refreshName = `dermaai_${mode}_refresh`;
   const cookieFlags = "Path=/api; HttpOnly; Secure; SameSite=Strict";
@@ -10,7 +11,7 @@ export function sessionGateway(mode: "demo" | "gercek", target: URL, origins: st
   const allowedWrites = new Set(["/auth/giris", "/auth/kayit", "/session/cikis", "/session/yenile", "/abonelik/talep", "/abonelik/iptal", "/takip", "/alarmlar",
     "/veri/aktarim", "/auth/mfa/kurulum", "/auth/mfa/etkinlestir", "/auth/mfa/kurtarma-kodlari", "/hesap/silme-talebi",
     "/auth/davet-kabul", "/kullanicilar/davet", "/destek", "/rapor/haftalik", "/satis/maliyet", "/satis/harcama", "/satis/aktar", "/satis/aksiyon-karar", "/satis/aksiyon-sonuc", "/satici/baglanti", "/satici/test", "/satici/senkron", "/satici/hakedis-mutabakat", "/satis/eslesme-guncelle", "/analiz/karlilik", "/analiz/yorum-sikayet", "/analiz/lansman"]);
-  const scoped = /^\/(?:analiz\/|fiyat\/|urunler(?:\/(?:kategoriler|karsilastir|\d+\/detay))?$|veri\/kaynak$|pazar\/(?:kategori-agaci|kategori-detay|veri-kalitesi)$|rapor$|taramalar(?:\/\d+)?$)/;
+  const scoped = /^\/(?:analiz\/|fiyat\/|urunler(?:\/(?:kategoriler|karsilastir|\d+\/detay))?$|veri\/kaynak$|veri-durumu$|pazar\/(?:kategori-agaci|kategori-detay|veri-kalitesi)$|rapor$|taramalar(?:\/\d+)?$)/;
 
   function json(res: ServerResponse, status: number, body: unknown) {
     res.writeHead(status, { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" });
@@ -34,7 +35,7 @@ export function sessionGateway(mode: "demo" | "gercek", target: URL, origins: st
 
   function authPost(req: IncomingMessage, path: string, body?: BodyInit, access?: string) {
     return fetch(new URL(path, target), { method: "POST", body, redirect: "error", signal: AbortSignal.timeout(12_000),
-      headers: { "X-Forwarded-For": req.socket.remoteAddress ?? "", ...(body ? { "Content-Type": "application/json" } : {}), ...(access ? { Authorization: `Bearer ${access}` } : {}) } });
+      headers: { "X-Forwarded-For": clientIp(req), ...(body ? { "Content-Type": "application/json" } : {}), ...(access ? { Authorization: `Bearer ${access}` } : {}) } });
   }
 
   function tokenCookies(res: ServerResponse, body: { access_token?: unknown; refresh_token?: unknown; rol?: unknown }) {

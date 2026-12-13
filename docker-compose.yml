@@ -10,6 +10,7 @@ x-uygulama: &uygulama
 x-yonetisim: &yonetisim
   DERMAAI_KAYNAK_DURUM_DOSYASI: /app/data/yonetisim/kaynak_durumu.json
   DERMAAI_ACIK_VERI_DB: /app/data/yonetisim/open_beauty_facts.sqlite3
+  DERMAAI_MOTOR_STOP_DOSYASI: /app/data/yonetisim/motor.STOP
   DERMAAI_KAYNAK_DURDUR: "${DERMAAI_KAYNAK_DURDUR:-}"
   DERMAAI_KAPALI_OZELLIKLER: "${DERMAAI_KAPALI_OZELLIKLER:-}"
   DERMAAI_KAYNAK_TRENDYOL_WEB_SURUM: "${DERMAAI_KAYNAK_TRENDYOL_WEB_SURUM:-}"

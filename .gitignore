@@ -15,3 +15,5 @@ backups/
 # Açık lisanslı kütüphane ve çalışma zamanı kaynak durumu (veri, koda ait değil)
 data/acik_lisans/
 data/kaynak_durumu.json
+
+dist/

@@ -1,0 +1,2 @@
+# Her uygulamanın alan adı ayrı bir dosyadadır. Sertifikalar Caddy tarafından otomatik alınır ve yenilenir.
+import /etc/caddy/sites/*.caddy

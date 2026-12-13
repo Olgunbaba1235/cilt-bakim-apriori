@@ -25,6 +25,15 @@ from ..scraping.model import gtin_gecerli
 KAYNAK = "open_beauty_facts"
 VARSAYILAN_DB = Path("data") / "acik_lisans" / "open_beauty_facts.sqlite3"
 _SUTUNLAR = ("code", "product_name", "brands_en", "categories_en", "ingredients_text", "url", "last_modified_t")     # resmî CSV başlıkları
+LISANS_URL = "https://opendatacommons.org/licenses/odbl/1-0/"
+ICERIK_LISANS_URL = "https://opendatacommons.org/licenses/dbcl/1-0/"
+URUN_SAYFASI = "https://world.openbeautyfacts.org/product/"
+# ODbL 4.6(b): özgün dışa aktarımdan bu veritabanını üreten değişikliklerin tamamı. `ice_aktar` değişirse bu metin de güncellenir.
+YONTEM = ("Kaynak: Open Beauty Facts resmî CSV dışa aktarımı (dosya_sha256 meta alanında). Alınan sütunlar: code, product_name, brands_en, "
+          "categories_en, ingredients_text, url, last_modified_t. Alınmayanlar: diğer tüm sütunlar ve görseller. Atlanan satırlar: sütun sayısı "
+          "başlıkla uyuşmayan, barkodu geçerli GTIN olmayan ya da adı boş olan. Metinler baş/son boşluktan arındırılır; ad 400, marka 200, "
+          "kategori 500, içerik 8000 karakterde kesilir; url yalnız openbeautyfacts.org adresiyse tutulur; tarih ISO gününe çevrilir; "
+          "aynı barkodda son satır geçerlidir.")
 _AYRAC = re.compile(r"[,;•·](?![^()\[\]]*[)\]])|\s*\(and\)\s*", re.IGNORECASE)     # "(and)" hammadde karışımlarında ayraçtır
 
 
@@ -86,6 +95,7 @@ def ice_aktar(dosya: Path, env=None, indirme_tarihi: str | None = None) -> dict:
         k = governance.kayit(KAYNAK)
         c.executemany("INSERT INTO meta VALUES(?,?)", [
             ("kaynak", k["ad"]), ("adres", k["adres"]), ("lisans", k["lisans"]), ("atif", k["atif"]), ("dosya_sha256", ozet),
+            ("lisans_url", LISANS_URL), ("icerik_lisans_url", ICERIK_LISANS_URL), ("yontem", YONTEM),
             ("indirme_tarihi", indirme_tarihi or dt.datetime.now(dt.timezone.utc).date().isoformat()), ("okunan", str(okunan)), ("atlanan", str(atlanan))])
         c.commit()
         urun, icerikli = c.execute("SELECT count(*), count(icerik) FROM urun").fetchone()
@@ -106,12 +116,25 @@ def _sorgu(sql: str, parametreler=(), env=None) -> list[dict]:
         return [dict(r) for r in c.execute(sql, parametreler)]
 
 
+def atif_bilgisi() -> dict:
+    """Bu veriyi döndüren her yanıtta yer alır (ODbL 4.3)."""
+    k = governance.kayit(KAYNAK)
+    return {"atif": k["atif"], "lisans_url": LISANS_URL, "icerik_lisans_url": ICERIK_LISANS_URL}
+
+
+def dagitim_dosyasi(env=None) -> Path | None:
+    """ODbL 4.6: türetilmiş veritabanının tamamı alıcılara ücretsiz sunulur. Müşteri verisi bu dosyada hiç bulunmaz."""
+    governance.sart_kos(KAYNAK, "yeniden_dagitim", env)
+    yol = db_yolu(env)
+    return yol if yol.is_file() else None
+
+
 def durum(env=None) -> dict:
     meta = {r["anahtar"]: r["deger"] for r in _sorgu("SELECT anahtar, deger FROM meta", env=env)}
     if not meta:
         return {"yuklu": False, "urun": 0, "icerikli": 0}
     s = _sorgu("SELECT count(*) AS urun, count(icerik) AS icerikli, max(degisim) AS son FROM urun", env=env)[0]
-    return {"yuklu": True, **meta, "urun": s["urun"], "icerikli": s["icerikli"],
+    return {"yuklu": True, "lisans_url": LISANS_URL, "icerik_lisans_url": ICERIK_LISANS_URL, "yontem": YONTEM, **meta, "urun": s["urun"], "icerikli": s["icerikli"],
             "son_urun_degisimi": s["son"]}
 
 
@@ -123,7 +146,7 @@ def ara(metin: str, limit: int = 30, env=None) -> list[dict]:
 
 def urun(barkod: str, env=None) -> dict | None:
     r = _sorgu("SELECT * FROM urun WHERE barkod = ?", (barkod,), env)
-    return {**r[0], "inci": inci_ayir(r[0]["icerik"])} if r else None
+    return {**r[0], "inci": inci_ayir(r[0]["icerik"]), "url": r[0]["url"] or URUN_SAYFASI + r[0]["barkod"]} if r else None
 
 
 @lru_cache(maxsize=2)

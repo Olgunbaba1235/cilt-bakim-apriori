@@ -41,7 +41,8 @@ function ProductCard({ barcode, open }: { barcode: string; open: (code: string) 
     return <Panel title={display(product.ad)} note={`${display(product.marka)} · barkod ${display(product.barkod)}`}>
       <h3 className="font-semibold">Beyan edilen içerik (INCI)</h3>
       {inci.length ? <p>{inci.join(", ")}</p> : <p className="muted">Bu kayıtta içerik listesi yok.</p>}
-      {typeof product.url === "string" && <p><a className="inline-link" href={product.url} rel="noreferrer" target="_blank">Kaynaktaki kayıt</a></p>}
+      {typeof product.url === "string" && <p><a className="inline-link" href={product.url} rel="noreferrer" target="_blank">Open Beauty Facts kaydı</a></p>}
+      <p className="muted">Gönüllü katkı verisidir; tıbbi amaçla kullanılmamalıdır.</p>
       <h3 className="mt-4 font-semibold">İçeriği benzeyen ürünler</h3>
       <p className="muted">{display(data.not)}</p>
       <ul className="search-results">{rows(data.benzerler).map((row) => <li key={String(row.barkod)}>
@@ -67,5 +68,9 @@ export function LibraryPage(_: { mode: Mode; profile: Profile }) {
       </Panel>
       {selected && <ProductCard barcode={selected} open={setSelected} />}
       <p className="muted">{display(status.atif)} · {display(status.urun)} ürün ({display(status.icerikli)} içerik listeli) · indirme tarihi {display(status.indirme_tarihi)}</p>
+      <p className="muted"><a className="inline-link" href={String(status.lisans_url)} rel="noreferrer" target="_blank">ODbL 1.0</a>
+        {" · "}<a className="inline-link" href={String(status.icerik_lisans_url)} rel="noreferrer" target="_blank">DbCL 1.0 (kayıt içerikleri)</a>
+        {" · "}<a className="inline-link" href="/api/acik-veri/dagitim" download>Bu veritabanının kopyasını indir</a>
+        {" · "}Bu veri için lisansın ötesinde ek kullanım kısıtı uygulanmaz.</p>
     </>}</Resource>;
 }

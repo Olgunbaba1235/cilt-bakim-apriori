@@ -5,6 +5,7 @@ her seferinde YENİ bir veri dizini ve yeni parolayla küme kurar; kimlik doğru
 
 Kullanım (depo kökünden):
     python -m scripts.qa_demo_env start [pg-bin-dizini]   # küme + migration (head) + karantina demo arşivi + demo API (127.0.0.1:18002)
+    python -m scripts.qa_demo_env serve [--dir K] [--port N] [--check]   # var olan demo kümesini açar (göç uygulamaz)
     python -m scripts.qa_demo_env stop                    # API ve kümeyi durdurur
     python -m scripts.qa_demo_env security-final [bin]    # ayrı geçici küme: atlanan PostgreSQL güvenlik testini çalıştırır, kümeyi siler
 Durum ve kimlik bilgisi: backups/qa-demo/ (git dışı; parola ekrana yazılmaz). React demo arayüzü ayrıca başlatılır (bkz. HANDOFF.md).
@@ -85,6 +86,53 @@ def start(pg_bin: Path) -> None:
     raise SystemExit("API 60 sn içinde hazır olmadı; backups/qa-demo/api.log dosyasına bakın.")
 
 
+def _dinliyor(port: int) -> bool:
+    import socket
+    with socket.socket() as s:
+        return s.connect_ex(("127.0.0.1", port)) == 0
+
+
+def dogrula(url: str) -> None:
+    """Demo veritabanı kodun güncel şema başında olmalı ve karantina arşivi içermeli. Uymuyorsa hiçbir şey değiştirilmez (göç yok)."""
+    from alembic.script import ScriptDirectory
+    from sqlalchemy import create_engine, text
+    bas = ScriptDirectory(str(KOK / "alembic")).get_current_head()
+    e = create_engine(url)
+    try:
+        with e.connect() as c:
+            surum = c.execute(text("SELECT version_num FROM alembic_version")).scalar()
+            if surum != bas:
+                raise SystemExit(f"Demo veritabanı şeması {surum}, kod {bas} bekliyor. Göç uygulanmadı; yeni bir demo kümesi oluşturun.")
+            if not c.execute(text("SELECT count(*) FROM scans WHERE karantina IS TRUE")).scalar():
+                raise SystemExit("Karantina demo arşivi yok; bu bir demo veritabanı değil.")
+    finally:
+        e.dispose()
+
+
+def serve(klasor: Path, port: int | None, yalniz_dogrula: bool = False) -> None:
+    """Var olan demo kümesini (start ile oluşturulan yapı: data/ + creds.json) açar ve demo API'sini ön planda çalıştırır."""
+    if not (klasor / "creds.json").is_file() or not (klasor / "data").is_dir():
+        raise SystemExit(f"{klasor} bir demo kümesi değil. Yeni küme: python -m scripts.qa_demo_env start")
+    k = json.loads((klasor / "creds.json").read_text())
+    if not _dinliyor(k["pg_port"]):
+        subprocess.run([Path(k["pg_bin"]) / "pg_ctl", "-D", klasor / "data", "-w", "-l", klasor / "postgres.log",
+                        "-o", f"-h 127.0.0.1 -p {k['pg_port']}", "start"], check=True, stdout=subprocess.DEVNULL)
+    url = f"postgresql+psycopg://qa_demo:{k['parola']}@127.0.0.1:{k['pg_port']}/dermaai_qa"
+    dogrula(url)
+    port = port or k["api_port"]
+    if yalniz_dogrula:
+        print(f"Demo kümesi güncel şemada: {klasor.name}")
+        return
+    if _dinliyor(port):
+        raise SystemExit(f"{port} portu dolu; demo API zaten çalışıyor olabilir.")
+    for ad in [a for a in os.environ if a.startswith("DERMAAI_")]:      # kabuktan gelen ayarlar demoya sızmaz
+        del os.environ[ad]
+    os.environ.update(_env(url, k["secret"]))
+    os.chdir(KOK)
+    import uvicorn
+    uvicorn.run("dermaai.api.main:app", host="127.0.0.1", port=port, access_log=False, proxy_headers=False)
+
+
 def stop() -> None:
     if not DURUM.exists():
         print("Durdurulacak ortam yok.")
@@ -144,8 +192,17 @@ def security_final(pg_bin: Path) -> int:
 
 
 if __name__ == "__main__":
-    if len(sys.argv) < 2 or sys.argv[1] not in ("start", "stop", "security-final"):
+    if len(sys.argv) < 2 or sys.argv[1] not in ("start", "stop", "serve", "security-final"):
         raise SystemExit(__doc__)
+    if sys.argv[1] == "serve":
+        import argparse
+        ap = argparse.ArgumentParser(prog="qa_demo_env serve")
+        ap.add_argument("--dir", type=Path, default=DURUM)
+        ap.add_argument("--port", type=int)
+        ap.add_argument("--check", action="store_true")
+        a = ap.parse_args(sys.argv[2:])
+        serve(a.dir.resolve(), a.port, a.check)
+        raise SystemExit(0)
     if sys.argv[1] == "security-final":
         raise SystemExit(security_final((Path(sys.argv[2]) if len(sys.argv) > 2 else KOK / "backups" / "faz7-pg16" / "bin").resolve()))
     if sys.argv[1] == "start":

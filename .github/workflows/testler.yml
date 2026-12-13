@@ -150,7 +150,7 @@ jobs:
         if: always()
         run: docker compose ps
       - name: Demo veriyi yükle
-        run: docker compose run --rm migrate python -m dermaai.cli import-legacy
+        run: docker compose run --rm -v "$PWD/data/legacy:/app/data/legacy:ro" migrate python -m dermaai.cli import-legacy
       - name: Uçtan uca duman testi
         run: |
           pip install requests

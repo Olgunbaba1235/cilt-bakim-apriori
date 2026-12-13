@@ -1,0 +1,104 @@
+# Ubuntu VPS: docker-compose.yml ÜZERİNE uygulanır (deploy/vps/ortak.sh bunu yapar). Ortak ters vekil: deploy/vps/proxy/.
+# Dışarıya hiçbir port açılmaz; yalnız `web`, vekille paylaşılan bu uygulamaya özel `edge` ağından erişilir.
+x-gunluk: &gunluk
+  logging: {driver: json-file, options: {max-size: "10m", max-file: "5"}}
+
+services:
+  db:
+    <<: *gunluk
+    mem_limit: ${DERMAAI_DB_BELLEK:-768m}
+    cpus: ${DERMAAI_DB_CPU:-1.0}
+    networks: [data]
+  redis:
+    <<: *gunluk
+    mem_limit: ${DERMAAI_REDIS_BELLEK:-192m}
+    cpus: 0.25
+    networks: [data]
+  migrate:
+    <<: *gunluk
+    image: dermaai-app:${DERMAAI_SURUM:?sürüm gerekli}
+    mem_limit: 512m
+    networks: [data]
+  api:
+    <<: *gunluk
+    image: dermaai-app:${DERMAAI_SURUM:?sürüm gerekli}
+    mem_limit: ${DERMAAI_API_BELLEK:-1g}
+    cpus: ${DERMAAI_API_CPU:-1.5}
+    ports: !reset []
+    environment:
+      TRUSTED_PROXY_HOSTS: web
+    security_opt: [no-new-privileges:true]
+    networks: [data, app, egress]
+  worker:
+    <<: *gunluk
+    image: dermaai-app:${DERMAAI_SURUM:?sürüm gerekli}
+    mem_limit: ${DERMAAI_WORKER_BELLEK:-768m}
+    cpus: ${DERMAAI_WORKER_CPU:-1.0}
+    security_opt: [no-new-privileges:true]
+    networks: [data, egress]
+  web:
+    <<: *gunluk
+    build: ./frontend
+    image: dermaai-web:${DERMAAI_SURUM:?sürüm gerekli}
+    restart: unless-stopped
+    mem_limit: ${DERMAAI_WEB_BELLEK:-256m}
+    cpus: 0.5
+    security_opt: [no-new-privileges:true]
+    environment:
+      DERMAAI_PUBLIC_ORIGIN: ${DERMAAI_PUBLIC_ORIGIN:?https kökeni gerekli}
+      DERMAAI_FRONTEND_ENV: gercek
+      DERMAAI_BEHIND_PROXY: "true"
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - >-
+          const u = new URL(process.env.DERMAAI_PUBLIC_ORIGIN);
+          require('http').get({host:'127.0.0.1',port:8443,path:'/api/hazir',headers:{Host:u.host},timeout:4000},
+          r => {r.resume(); process.exitCode = r.statusCode === 200 ? 0 : 1})
+          .on('timeout', function(){this.destroy()}).on('error', () => {process.exitCode=1});
+      interval: 10s
+      timeout: 6s
+      retries: 6
+    depends_on:
+      api: {condition: service_healthy}
+    networks:
+      app: {}
+      edge: {aliases: [dermaai-web]}
+  yedek:
+    <<: *gunluk
+    image: postgres:16-alpine
+    entrypoint: ["sh", "/yedek.sh"]
+    command: ["dongu"]
+    mem_limit: 256m
+    cpus: 0.5
+    environment:
+      PGPASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD gerekli}
+      DERMAAI_YEDEK_ARALIK_SAAT: "${DERMAAI_YEDEK_ARALIK_SAAT:-24}"
+      DERMAAI_YEDEK_SAKLA_GUN: "${DERMAAI_YEDEK_SAKLA_GUN:-14}"
+    volumes:
+      - ./scripts/db_yedek.sh:/yedek.sh:ro
+      - type: bind
+        source: ${DERMAAI_YEDEK_KLASORU:?yedek klasörü gerekli}
+        target: /yedek
+        bind: {create_host_path: false}
+    read_only: true
+    tmpfs: [/tmp]
+    security_opt: [no-new-privileges:true]
+    init: true
+    restart: unless-stopped
+    depends_on:
+      db: {condition: service_healthy}
+    networks: [data]
+  # Eski Streamlit arayüzü ve tanıtım sayfası VPS'te yayımlanmaz (depoda ve yerel kurulumda durur).
+  ui:
+    profiles: [yerel]
+  landing:
+    profiles: [yerel]
+
+networks:
+  data: {internal: true}     # veritabanı ve Redis: dış dünyaya çıkış da giriş de yok
+  app: {internal: true}      # web → api
+  egress: {}                 # api/worker'ın giden istekleri (yetkili satıcı API'si vb.)
+  edge: {external: true, name: "${DERMAAI_EDGE_AGI:-edge-dermaai}"}

@@ -8,18 +8,22 @@ import { sessionGateway } from "./session-gateway.ts";
 const publicOrigin = new URL(process.env.DERMAAI_PUBLIC_ORIGIN);
 // Yerel geliştirme: yalnız açıkça istenirse ve yalnız döngü (loopback) adresinde düz HTTP. Üretim her zaman HTTPS ister.
 const localHttp = process.env.DERMAAI_LOCAL_HTTP === "true" && publicOrigin.protocol === "http:" && ["localhost", "127.0.0.1"].includes(publicOrigin.hostname);
+// Ortak ters vekil arkasında: TLS'i vekil sonlandırır, bu süreç yalnız vekille paylaşılan Docker ağında düz HTTP dinler (port yayımlanmaz).
+const behindProxy = process.env.DERMAAI_BEHIND_PROXY === "true" && publicOrigin.protocol === "https:";
+// Vekil arkasında soket adresi vekilindir; istemci, vekilin yazdığı X-Forwarded-For değerinin son girdisidir.
+const clientIp = (req) => (behindProxy && req.headers["x-forwarded-for"]?.split(",").at(-1).trim()) || req.socket.remoteAddress;
 if ((publicOrigin.protocol !== "https:" && !localHttp) || publicOrigin.href !== publicOrigin.origin + "/") {
   throw new Error("DERMAAI_PUBLIC_ORIGIN must be an HTTPS origin");
 }
 const mode = process.env.DERMAAI_FRONTEND_ENV;
 if (!["demo", "gercek"].includes(mode)) throw new Error("Set DERMAAI_FRONTEND_ENV explicitly");
 const target = new URL("http://api:8000");
-const gateway = sessionGateway(mode, target, [publicOrigin.origin]);
+const gateway = sessionGateway(mode, target, [publicOrigin.origin], clientIp);
 const dist = new URL("./dist/", import.meta.url);
 
 async function deliver(req, res) {
   if (req.url.startsWith("/api/")) {
-    const headers = { "X-Forwarded-For": req.socket.remoteAddress };
+    const headers = { "X-Forwarded-For": clientIp(req) };
     const auth = gateway.authorization(req);
     if (auth) headers.Authorization = auth;
     if (req.headers["content-type"]) headers["Content-Type"] = req.headers["content-type"];
@@ -66,7 +70,7 @@ const handler = (req, res) => {
   catch { failed(); }
 };
 const limits = { requestTimeout: 30000, headersTimeout: 10000 };
-const server = localHttp ? createHttpServer(limits, handler) : createServer({
+const server = localHttp || behindProxy ? createHttpServer(limits, handler) : createServer({
   key: await readFile("/run/tls/key.pem"), cert: await readFile("/run/tls/cert.pem"), minVersion: "TLSv1.2", ...limits,
 }, handler);
 server.listen(8443, "0.0.0.0");

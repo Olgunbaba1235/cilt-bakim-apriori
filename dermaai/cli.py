@@ -119,6 +119,7 @@ def main(argv=None):
     p.add_argument("kod")
     p = alt.add_parser("acik-veri-aktar", help="Open Beauty Facts CSV dışa aktarımını ayrı kütüphaneye yükler")
     p.add_argument("dosya")
+    alt.add_parser("motor-durdurma-kaldir", help="Konteyner motor durdurma işaretini kaldırır (kaynak açmak bunu yapmaz)")
     p = alt.add_parser("import-legacy")
     p.add_argument("yol", nargs="?", default=str(ESKI_VERI))
     p = alt.add_parser("collect-public")
@@ -211,7 +212,7 @@ def main(argv=None):
             if (governance.kayit(a.kod) or {}).get("platform") == "trendyol":
                 from .services import motor_durum
                 yazilan = motor_durum.motoru_durdur()
-                print(f"Bağımsız motora STOP yazıldı: {yazilan[0]}" if yazilan else
+                print(f"Bağımsız motora STOP yazıldı: {', '.join(yazilan)}" if yazilan else
                       "UYARI: motora STOP yazılamadı (klasör tanımsız veya salt okunur); bağımsız motoru ayrıca durdurun.")
         elif a.komut == "kaynak-ac":
             governance.ac(a.kod)
@@ -223,10 +224,15 @@ def main(argv=None):
         for r in governance.kayitlar():
             gosterim = "gösterilebilir" if governance.karar(r["kod"], "ticari_gosterim")[0] else "ticari gösterim kapalı"
             print(f"{r['kod']:<22} {r['durum']:<12} {gosterim}" + (f" · DURDURULDU: {durdurulan[r['kod']]}" if r["kod"] in durdurulan else ""))
+    elif a.komut == "motor-durdurma-kaldir":
+        from .services import motor_durum
+        print("Durdurma işareti kaldırıldı." if motor_durum.motor_isaretini_kaldir() else "Kaldırılacak durdurma işareti yok.")
     elif a.komut == "init-db":
         tablolari_olustur()
         print("Tablolar hazır.")
     elif a.komut == "import-legacy":
+        if not Path(a.yol).is_file():
+            raise SystemExit("Karantina arşivi bu kurulumda yok: dağıtım imajına ve sürüm paketine bilerek alınmaz. Yalnız izole demo ortamında dosya yolunu verin.")
         with oturum() as s:
             t = ingestion.eski_veriyi_aktar(s, Path(a.yol))
             print(f"Tarama #{t.id}: {t.tekil_urun} ürün, terfi={t.terfi} {t.terfi_gerekceleri or ''}")

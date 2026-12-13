@@ -24,8 +24,10 @@ services:
     environment:
       <<: *kilit
       CATALOG_LIVE_SCHEDULER: "false"
+      ENGINE_EXTERNAL_STOP: /yonetisim/motor.STOP   # DermaAI kaynak-durdur yazar; motor yalnız okur
     volumes:
       - motorstate:/motor-app/state
+      - yonetisim:/yonetisim:ro
       - *kilit-baglama
     healthcheck:
       test: ["CMD", "python", "engine.py", "health", "--mode", "${DERMAAI_MOTOR_MOD:-fixture}"]

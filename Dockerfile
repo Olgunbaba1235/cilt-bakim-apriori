@@ -10,7 +10,7 @@ COPY dermaai/ dermaai/
 COPY alembic/ alembic/
 COPY alembic.ini .
 COPY .streamlit/config.toml .streamlit/config.toml
-COPY data/legacy/ data/legacy/
+# Karantinadaki eski veri (data/legacy) ve ondan türetilen dosyalar imaja BİLEREK alınmaz (bkz. .dockerignore).
 RUN useradd --create-home --uid 10001 dermaai && mkdir -p /app/data/raw /app/data/yonetisim /kilit && chown dermaai /app/data/raw /app/data/yonetisim /kilit
 USER dermaai
 EXPOSE 8000 8501
