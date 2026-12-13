@@ -1,3 +1,26 @@
+# Oturum 18 (13 Aralık 2026) — kalan teknik eksikler; BELLEK YETMEDİĞİ İÇİN YARIDA (Claude Code)
+
+**Durum:** Claude Code, bellek kritik azaldığı için Ubuntu kurulum sınamasını durdurdu. Kullanıcı istemeden yeniden başlatılmaz. **Pilot (18020/5173) ve demo (18002/5174, PostgreSQL 15461) KAPALI** (bellek açmak için oturumun başında durduruldu).
+
+**Tamam (commit `4ba7939`, motor `c42623f`)**
+- Gitleaks 8.30.1: iki depo, tüm geçmiş ve güncel dosyalar, sızıntı yok.
+- `data/legacy` ve `arsiv` imaja ve sürüm paketine girmez; depoda/geçmişte korunur.
+- `frontend/run-demo-api.ps1` güncel şemaya uyumlu (`qa_demo_env serve`, göç uygulamaz); mevcut kümede `-CheckOnly` geçti.
+- Konteynerde motor durdurma işareti; proxy arkasında gerçek istemci IP'si; ODbL atıf + kopya indirme; `deploy/vps/`, `scripts/surum_paketi.sh`, `docs/VPS_KURULUM.md`.
+- Testler: pytest 478 geçti / 4 atlandı (SQLite); motor 57/57; tsc temiz; ShellCheck temiz; birleşik Compose'da yayımlanan port yok.
+
+**YAPILMADI**
+1. İmajlar: yalnız `dermaai-web:4ba7939f4bc3` derlendi. Uygulama imajı, motor imajları (`dermaai-motor*`) ve `dermaai-app:local` derlenmedi; eski yerel imajlar hâlâ eski veriyi içeriyor.
+2. VPS betiklerinin uçtan uca sınaması (kur/güncelle/yedek/geri dön).
+3. Docker'da yönetişim, kaynak durdurma ve motor STOP doğrulaması.
+4. `check-motor-catalog-journey`, `check-commercial-demo` (çalıştırıcı yazıldı, koşulmadı).
+5. PostgreSQL+Redis tam paketi bu son değişikliklerle yeniden koşulmadı.
+
+**Demo hesapları (silinmedi):** `dermaai_qa` içinde 13 Aralık'ta açılan altı sentetik hesap kimlik 4–9 (`@example.invalid`; 4: "Sentetik Demo Kontrol", 5: "Sentetik Faz 7", 6: "Faz 5 Test", 7–9: "Faz 4 demo testi"). Kimlik 1–3 önceki hesaplar; dokunulmadı.
+
+**Sürdürme (boş bellek en az ~3 GB iken, sırayla):** `dermaai-vpstest-host` kapsayıcısı durduruldu (silinmedi), birimi `dermaai-vpstest-kok` duruyor: `docker start dermaai-vpstest-host`, sonra `/root/kurulum` içinde `kur.sh` yeniden (tekrar çalıştırmaya uygundur). Yeni commit varsa önce `surum_paketi.sh`.
+
+
 # Oturum 17 (13 Aralık 2026) — V3: kaynak yönetişimi, açık veri kütüphanesi (Claude Code)
 
 **Kullanıcı kararı:** V3 strateji düzeltmesi: ana pazar kaynağı Trendyol kalır, bağımsız motor korunur, Amazon/Hepsiburada işi yapılmaz, satıcı mağazası zorunlu değildir, mevcut özellikler kaldırılmaz.
