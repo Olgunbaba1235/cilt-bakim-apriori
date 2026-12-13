@@ -19,7 +19,7 @@ st.set_page_config(page_title="DermaAI · Beauty & Skincare Market Intelligence"
 tema()
 
 if "istemci" not in st.session_state:
-    st.session_state["istemci"] = istemci_olustur()
+    st.session_state["istemci"] = istemci_olustur(lambda: st.context.ip_address)
     st.session_state["girisli"] = False
 
 
@@ -31,9 +31,10 @@ def giris_ekrani():
         with t1, st.form("giris"):
             e = st.text_input("E-posta", autocomplete="email")
             p = st.text_input("Parola", type="password")
+            kod = st.text_input("Doğrulama veya kurtarma kodu (etkinse)", type="password", max_chars=23)
             if st.form_submit_button("Giriş yap", type="primary", width="stretch"):
                 try:
-                    st.session_state["istemci"].giris(e, p)
+                    st.session_state["istemci"].giris(e, p, kod or None)
                     st.session_state["girisli"] = True
                     st.rerun()
                 except IstemciHatasi as h:
@@ -59,7 +60,12 @@ if not st.session_state["girisli"]:
 
 
 def cikis():
-    st.session_state.clear()
+    try:
+        st.session_state["istemci"].cikis()
+    except IstemciHatasi as hata:
+        st.session_state["cikis_hatasi"] = str(hata)
+    else:
+        st.session_state.clear()
 
 
 sayfalar = [
@@ -79,4 +85,6 @@ with st.sidebar:
 nav = st.navigation(sayfalar)
 with st.sidebar:
     st.button("Çıkış yap", on_click=cikis, width="stretch")
+    if hata := st.session_state.pop("cikis_hatasi", None):
+        st.error(hata)
 nav.run()

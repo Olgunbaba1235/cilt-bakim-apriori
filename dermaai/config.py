@@ -38,6 +38,7 @@ class Ayarlar:
     min_kapsama: float = field(default_factory=lambda: float(os.getenv("SCAN_MIN_COVERAGE", "0.8")))
     min_urun: int = field(default_factory=lambda: int(os.getenv("SCAN_MIN_PRODUCTS", "100")))
     max_eksik_fiyat_orani: float = field(default_factory=lambda: float(os.getenv("SCAN_MAX_MISSING_PRICE", "0.05")))
+    dosya_aktarim_modu: str = field(default_factory=lambda: os.getenv("DERMAAI_FILE_IMPORT_MODE", "kapali"))
 
     ham_klasor: Path = field(default_factory=lambda: Path(os.getenv("RAW_DATA_DIR", PROJE_KOKU / "data" / "raw")))
     api_url: str = field(default_factory=lambda: os.getenv("DERMAAI_API_URL", ""))
@@ -45,10 +46,13 @@ class Ayarlar:
 
     # İsteğe bağlı LLM (AI danışman metinleştirme). Anahtar yoksa kural tabanlı danışman çalışır.
     llm_api_anahtari: str = field(default_factory=lambda: os.getenv("ANTHROPIC_API_KEY", ""))
+    harici_llm_acik: bool = field(default_factory=lambda: _bool("DERMAAI_EXTERNAL_AI_ENABLED"))
     llm_model: str = field(default_factory=lambda: os.getenv("DERMAAI_LLM_MODEL", "claude-sonnet-5-5"))
 
     def jwt_anahtari(self) -> str:
         if self.gizli_anahtar:
+            if self.ortam == "production" and len(self.gizli_anahtar) < 32:
+                raise RuntimeError("SECRET_KEY production ortamında en az 32 karakter olmalı.")
             return self.gizli_anahtar
         if self.ortam == "production":
             raise RuntimeError("SECRET_KEY production ortamında zorunludur.")

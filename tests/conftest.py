@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import json
 import os
+import secrets
 from pathlib import Path
 
 import pytest
@@ -16,7 +17,7 @@ ESKI = KOK / "data" / "legacy" / "2026-12-04T20-10_trendyol_sst_bestseller.jsonl
 FIKSTUR = Path(__file__).parent / "fixtures"
 
 os.environ.setdefault("RATE_LIMIT_ENABLED", "false")  # hız sınırı kendi testinde açılır
-os.environ.setdefault("SECRET_KEY", "test-anahtari-yalnizca-testler-icin-0123456789abcdef")
+os.environ.setdefault("SECRET_KEY", secrets.token_urlsafe(48))
 try:
     from cryptography.fernet import Fernet
     os.environ.setdefault("FERNET_KEY", Fernet.generate_key().decode())
@@ -50,16 +51,25 @@ def props_html(urunler: list[dict], toplam: int = 1000, sayfa: int = 1) -> str:
 
 @pytest.fixture
 def db_ortami(tmp_path, monkeypatch):
-    """Geçici SQLite veritabanıyla temiz bir servis ortamı (sqlalchemy kurulu değilse atlanır)."""
+    """Geçici SQLite veritabanıyla temiz bir servis ortamı (sqlalchemy kurulu değilse atlanır).
+
+    TEST_DATABASE_URL tanımlıysa aynı testler gerçek PostgreSQL'de koşar. O veritabanındaki TÜM tablolar
+    her testte silinir; bu yüzden yalnız adı `_test` ile biten bir veritabanı kabul edilir."""
     pytest.importorskip("sqlalchemy")
     from dermaai import config
     from dermaai.db import session as dbs
 
-    monkeypatch.setenv("DATABASE_URL", f"sqlite:///{tmp_path / 'test.db'}")
+    pg = os.getenv("TEST_DATABASE_URL", "")
+    if pg and not pg.rsplit("/", 1)[-1].endswith("_test"):
+        raise RuntimeError("TEST_DATABASE_URL yalnız adı '_test' ile biten bir veritabanını gösterebilir.")
+    monkeypatch.setenv("DATABASE_URL", pg or f"sqlite:///{tmp_path / 'test.db'}")
     monkeypatch.setenv("SCAN_MIN_PRODUCTS", "100")
     config.ayarlar.cache_clear()
     dbs.motor.cache_clear()
     dbs._fabrika.cache_clear()
+    if pg:
+        from dermaai.db.models import Base
+        Base.metadata.drop_all(dbs.motor())
     dbs.tablolari_olustur()
     yield dbs
     dbs.motor().dispose()
@@ -88,3 +98,12 @@ def pytest_collection_modifyitems(config, items):
             item.add_marker(pytest.mark.birim)
         if any(p in item.nodeid for p in _SAHTE):
             item.add_marker(pytest.mark.sahte_dis_servis)
+
+
+@pytest.fixture(autouse=True)
+def _aksiyon_onbellegi_temiz():
+    """Her test kendi veritabanıyla başlar; aynı organizasyon_id'yi kullanan testler arasında süreç içi önbellek sızmasın."""
+    from dermaai.services import sales_actions
+    sales_actions.onbellegi_temizle()
+    yield
+    sales_actions.onbellegi_temizle()

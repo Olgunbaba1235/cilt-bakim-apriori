@@ -3,7 +3,7 @@
 Kozmetik markaları, distribütörler ve e-ticaret satıcıları için Trendyol güzellik ve kişisel bakım pazarı istihbaratı. Platform; fiyat, rakip, kategori ve ürün fırsatlarını, ayrıca bağlı satıcı hesabının **gerçek satış** verisini yüz, göz çevresi, dudak, vücut, güneş, el, ayak, banyo, duş, bakım yağları ve bakım setleri bölgelerinde analiz eder.
 
 > **Veri ilkeleri**
-> - Kaynaklar: Trendyol satıcı API'si (müşterinin kendi yetkili verisi) ve izin verilmiş Trendyol kamu sayfaları. Sentetik, rastgele ya da sahte "canlı" veri kullanılmaz.
+> - Kaynaklar: Trendyol satıcı API'si (müşterinin kendi yetkili verisi), lisanslı CSV dosyaları ve izin verilmiş Trendyol kamu sayfaları. Sentetik, rastgele ya da sahte "canlı" veri kullanılmaz.
 > - Kamu toplayıcı **varsayılan olarak kapalıdır**. Açıldığında robots.txt'yi her taramada denetler; erişim engellenirse durur.
 > - **İlgi göstergesi ≠ satış ≠ tahmin.** Değerlendirme ve favori sayıları ilgi göstergesidir. Gerçek satış yalnız bağlı satıcı hesabından gelir. Skorlar ve model çıktıları sezgisel ya da tahmindir.
 > - Apriori sonuçları kamu verisinde **ürün özelliği birlikteliğidir**, müşteri sepeti değildir.
@@ -26,7 +26,7 @@ Paketler: **Starter**, **Professional** ve **Enterprise**. Limitler backend'de u
 ## Mimari
 
 ```
-collectors → processing → db (SQLAlchemy + Alembic) → ml / analytics → viz / reports → services → api (FastAPI) / ui (Streamlit)
+providers / collectors → processing → db (SQLAlchemy + Alembic) → ml / analytics → viz / reports → services → api (FastAPI) / ui (Streamlit)
 ```
 
 Ayrıntılar: [MIMARI.md](docs/MIMARI.md) · Geliştirme: [KURULUM.md](docs/KURULUM.md) · Üretim: [DEPLOYMENT.md](docs/DEPLOYMENT.md) · Denetim ve riskler: [DENETIM.md](docs/DENETIM.md) · Git geçmişi temizlik planı: [GIT_GECMISI_TEMIZLIK.md](docs/GIT_GECMISI_TEMIZLIK.md)
@@ -34,9 +34,11 @@ Ayrıntılar: [MIMARI.md](docs/MIMARI.md) · Geliştirme: [KURULUM.md](docs/KURU
 ## Hızlı başlangıç
 
 ```bash
-cp .env.example .env        # SECRET_KEY, FERNET_KEY, POSTGRES_PASSWORD doldurun
+cp .env.example .env        # Gizli anahtarları ve iki ayrı PostgreSQL servis adresini doldurun
+docker compose up -d --wait db
+# İlk kurulumda docs/DEPLOYMENT.md adımlarına göre dermaai_api ve dermaai_worker rollerini hazırlayın
 docker compose up -d --build
-# Arayüz :8501 · API :8000/docs · Landing :8080
+# Arayüz :8501 · API :8000/docs · Landing :8080 (LANDING_PORT ile değişir); yalnız 127.0.0.1'de dinler
 ```
 
 ## Güvenlik özeti

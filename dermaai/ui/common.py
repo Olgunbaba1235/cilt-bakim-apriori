@@ -1,6 +1,8 @@
 """Arayüz ortak parçaları: tema, veri modu, filtreler, boş/yükleniyor/hata durumları, biçimlendirme."""
 from __future__ import annotations
 
+import html
+
 import pandas as pd
 import streamlit as st
 
@@ -118,7 +120,10 @@ def veri_bandi() -> dict:
         bant(f"Starter planında analizler aynı anda en fazla {_BOLGE_LIMITI} bakım bölgesini kapsar. Bölgeleri soldaki "
              "<b>Filtreler</b>den seçebilirsiniz; 11 bölgenin tamamı Professional ve Enterprise planlarındadır.")
     if m == "gercek":
-        bant(f"Trendyol · Tarama #{k['tarama_id']} · {k['tarih']} · {k['tekil_urun']} ürün. {TERIM}")
+        kaynak_adi = {"licensed_file": "Lisanslı veri", "trendyol_public": "Trendyol kamu sayfaları"}.get(k["kaynak"], k["kaynak"])
+        if k.get("kaynak_adi"):
+            kaynak_adi += f" ({html.escape(k['kaynak_adi'])})"
+        bant(f"{kaynak_adi} · Tarama #{k['tarama_id']} · {k['tarih']} · {k['tekil_urun']} ürün. {TERIM}")
     return k
 
 
@@ -173,6 +178,9 @@ KOLON = {
     "kategori_sayisi": st.column_config.NumberColumn("Kategori", format="%d"),
     "oran": st.column_config.NumberColumn("Oran", format="%.2f"),
     "icerik": "İçerik", "kampanya": "Kampanya",
+    "barkod": "Barkod", "kategori": "Kategori",
+    "son_endeks": st.column_config.NumberColumn("Son endeks (başlangıç 100)", format="%.1f"),
+    "gunluk_degisim_puan": st.column_config.NumberColumn("Günlük eğilim (puan)", format="%.3f"),
 }
 
 

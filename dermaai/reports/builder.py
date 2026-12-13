@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import io
 from pathlib import Path
+from xml.sax.saxutils import escape
 
 import pandas as pd
 
@@ -20,23 +21,73 @@ def _tablolar(df: pd.DataFrame, kapsam: str) -> dict[str, pd.DataFrame]:
     return {
         "Bölge özeti": bolge,
         "Alt kategori özeti": kat,
-        "Fırsat skoru": market.kategori_firsat_skoru(kat)[["yaprak_kategori", "firsat_skoru", "urun", "marka",
-                                                          "toplam_degerlendirme", "agirlikli_puan", "lider_marka"]],
+        "Fırsat skoru": market.kategori_firsat_skoru(kat).reindex(columns=[
+            "yaprak_kategori", "firsat_skoru", "urun", "marka", "toplam_degerlendirme", "agirlikli_puan", "lider_marka"]),
         "Marka özeti": market.marka_ozeti(df).head(50),
         "Ürünler": df[["urun_id", "ad", "marka", "bolge", "yaprak_kategori", "fiyat", "liste_fiyati", "birim_fiyat_100",
                        "birim", "puan", "puan_sayisi", "favori_sayisi", "url"]],
     }
 
 
-def excel_raporu(df: pd.DataFrame, kaynak: dict, kapsam: str = "Tüm bölgeler") -> bytes:
-    tablolar = _tablolar(df, kapsam)
+def aksiyon_tablosu(rapor: dict | None, limit: int = 10) -> pd.DataFrame | None:
+    """"Bugün ne yapmalı" çıktısını rapor sayfasına çevirir. Satıcı verisi yoksa dürüst tek satır döner; rapor None ise sayfa eklenmez."""
+    if rapor is None:
+        return None
+    kolonlar = ["Sıra", "Öncelik", "Aksiyon", "Gerekçe", "Haftalık etki (TL)", "Etki türü", "Kanıt", "Kaynak", "Veri tarihi", "Belirsizlik"]
+    if not rapor.get("yeterli") or not rapor.get("aksiyonlar"):
+        mesaj = rapor.get("mesaj") or "Bu dönemde acil aksiyon yok."
+        return pd.DataFrame([[None, None, mesaj, None, None, None, None, None, None, None]], columns=kolonlar)
+    etiket = {"kritik": "Kritik", "yuksek": "Yüksek", "orta": "Orta"}
+    satir = [[i, etiket.get(a["oncelik"], a["oncelik"]), a["baslik"], a.get("gerekce") or a.get("detay"),
+              a["haftalik_etki_tl"] if a.get("haftalik_etki_tl") else None, a.get("etki_turu"), a.get("kanit_etiketi"), a.get("kaynak"),
+              str(a.get("veri_tarihi") or "")[:10], a.get("belirsizlik")] for i, a in enumerate(rapor["aksiyonlar"][:limit], 1)]
+    return pd.DataFrame(satir, columns=kolonlar)
+
+
+def satici_raporu(kurulus: str | None, rapor: dict, limit: int = 10) -> bytes:
+    """Yalnız kuruluşun KENDİ satıcı verisinden (sipariş + girdiği maliyet/stok/reklam) yönetici raporu. Katalog taraması gerekmez.
+    Sayfalar: Kapak, Bugün ne yapmalı, Ürünler, Reklam bütçesi. Veri yoksa üretilmez (çağıran yeterli=True doğrulamalıdır)."""
+    ozet, donem = rapor.get("ozet", {}), rapor.get("donem", {})
+    kapak = pd.DataFrame({"Alan": ["Rapor", "Kuruluş", "Dönem", "Veri kaynağı", "Maliyet kapsamı", "Not"],
+                          "Değer": ["DermaAI Haftalık Satış Raporu", kurulus, f"{donem.get('bas')} – {donem.get('bitis')} ({donem.get('gun')} gün)",
+                                    "Satıcı siparişleri + girdiğiniz maliyet, stok ve reklam harcaması (gerçek satış verisi)",
+                                    f"%{ozet.get('maliyet_kapsami_yuzde')}", "TL etkileri varsayımsal veya tahmindir; her aksiyonun kaynağı, tarihi ve belirsizliği ilgili sütundadır. " + (rapor.get("uyari") or "")]})
+    urunler = pd.DataFrame(rapor.get("urunler", []))
+    kolon = {"urun_adi": "Ürün", "adet": "Adet", "iade_orani_yuzde": "İade %", "ciro": "Ciro (TL)", "katki_kari": "Katkı kârı (TL)", "katki_marji_yuzde": "Net marj %",
+             "stok_kapsama_gun": "Stok (gün)", "reklam_harcama": "Reklam (TL)", "roas": "ROAS"}
+    urunler = urunler[[c for c in kolon if c in urunler.columns]].rename(columns=kolon) if not urunler.empty else pd.DataFrame(columns=list(kolon.values()))
+    opt = rapor.get("reklam_optimizasyonu") or {}
+    ok = pd.DataFrame(opt.get("oneriler", []))
+    kol2 = {"urun_adi": "Ürün", "mevcut_harcama": "Mevcut (TL)", "onerilen_harcama": "Önerilen (TL)", "eylem": "Eylem", "marjinal_getiri": "Marjinal getiri", "kaynak": "Model", "neden": "Neden"}
+    reklam = ok[[c for c in kol2 if c in ok.columns]].rename(columns=kol2) if not ok.empty else pd.DataFrame([{"Ürün": opt.get("mesaj") or "Reklam harcaması girilmemiş; bütçe önerisi üretilmedi."}])
+    tablolar = {"Kapak": kapak, "Bugün ne yapmalı": aksiyon_tablosu(rapor, limit), "Ürünler": urunler, "Reklam bütçesi": reklam}
     tampon = io.BytesIO()
-    with pd.ExcelWriter(tampon, engine="xlsxwriter") as yaz:
+    with pd.ExcelWriter(tampon, engine="xlsxwriter", engine_kwargs={"options": {"strings_to_formulas": False, "strings_to_urls": False}}) as yaz:
+        baslik = yaz.book.add_format({"bold": True, "font_color": "#FFFFFF", "bg_color": "#0B1F3A", "border": 0})
+        for ad, tablo in tablolar.items():
+            tablo.to_excel(yaz, sheet_name=ad[:31], index=False)
+            sayfa = yaz.sheets[ad[:31]]
+            for i, k in enumerate(tablo.columns):
+                sayfa.write(0, i, k, baslik)
+                uz = tablo[k].astype("string").fillna("").str.len().quantile(0.9)
+                sayfa.set_column(i, i, min(60, max(10, int(uz) + 2 if pd.notna(uz) else 12, len(str(k)) + 2)))
+            sayfa.freeze_panes(1, 0)
+    return tampon.getvalue()
+
+
+def excel_raporu(df: pd.DataFrame, kaynak: dict, kapsam: str = "Tüm bölgeler", *, kurulus: str | None = None,
+                 aksiyonlar: pd.DataFrame | None = None) -> bytes:
+    tablolar = _tablolar(df, kapsam)
+    if aksiyonlar is not None:
+        tablolar = {"Bugün ne yapmalı": aksiyonlar, **tablolar}
+    tampon = io.BytesIO()
+    with pd.ExcelWriter(tampon, engine="xlsxwriter",
+                        engine_kwargs={"options": {"strings_to_formulas": False, "strings_to_urls": False}}) as yaz:
         kitap = yaz.book
         baslik = kitap.add_format({"bold": True, "font_color": "#FFFFFF", "bg_color": "#0B1F3A", "border": 0})
-        kapak = pd.DataFrame({"Alan": ["Rapor", "Kapsam", "Veri kaynağı", "Tarama no", "Tarama tarihi", "Robots uyumlu",
+        kapak = pd.DataFrame({"Alan": ["Rapor", "Kuruluş", "Kapsam", "Veri kaynağı", "Tarama no", "Tarama tarihi", "Robots uyumlu",
                                        "Ürün sayısı", "Not"],
-                              "Değer": ["DermaAI Pazar Raporu", kapsam, kaynak.get("kaynak"), kaynak.get("tarama_id"),
+                              "Değer": ["DermaAI Pazar Raporu", kurulus, kapsam, kaynak.get("kaynak"), kaynak.get("tarama_id"),
                                         kaynak.get("tarih"), "Evet" if kaynak.get("robots_uyumlu") else "Hayır", len(df), TERIM_NOTU]})
         kapak.to_excel(yaz, sheet_name="Kapak", index=False)
         for ad, t in tablolar.items():
@@ -46,13 +97,15 @@ def excel_raporu(df: pd.DataFrame, kaynak: dict, kapsam: str = "Tüm bölgeler")
             veri = kapak if ad == "Kapak" else tablolar[[a for a in tablolar if a[:31] == ad][0]]
             for i, kolon in enumerate(veri.columns):
                 sayfa.write(0, i, kolon, baslik)
-                genislik = min(60, max(10, int(veri[kolon].astype(str).str.len().quantile(0.9)) + 2 if len(veri) else 12, len(kolon) + 2))
+                uzunluk = veri[kolon].astype("string").fillna("").str.len().quantile(0.9)
+                genislik = min(60, max(10, int(uzunluk) + 2 if pd.notna(uzunluk) else 12, len(kolon) + 2))
                 sayfa.set_column(i, i, genislik)
             sayfa.freeze_panes(1, 0)
     return tampon.getvalue()
 
 
-def pdf_raporu(df: pd.DataFrame, kaynak: dict, kapsam: str = "Tüm bölgeler", icgoruler: list | None = None) -> bytes:
+def pdf_raporu(df: pd.DataFrame, kaynak: dict, kapsam: str = "Tüm bölgeler", icgoruler: list | None = None,
+              *, kurulus: str | None = None) -> bytes:
     from reportlab.lib import colors
     from reportlab.lib.pagesizes import A4, landscape
     from reportlab.lib.styles import ParagraphStyle
@@ -98,16 +151,18 @@ def pdf_raporu(df: pd.DataFrame, kaynak: dict, kapsam: str = "Tüm bölgeler", i
     t = _tablolar(df, kapsam)
     akis = [
         Paragraph("DermaAI Pazar Raporu", h1),
-        Paragraph(f"Kapsam: {kapsam} · Kaynak: {kaynak.get('kaynak')} · Tarama #{kaynak.get('tarama_id')} "
-                  f"({kaynak.get('tarih')}) · {len(df)} ürün", p),
+        Paragraph(escape(f"Kapsam: {kapsam} · Kaynak: {kaynak.get('kaynak')} · Tarama #{kaynak.get('tarama_id')} "
+                         f"({kaynak.get('tarih')}) · {len(df)} ürün"), p),
         Paragraph(TERIM_NOTU, kucuk),
     ]
+    if kurulus:
+        akis.insert(1, Paragraph(escape(kurulus), p))
     if not kaynak.get("robots_uyumlu"):
         akis.append(Paragraph("Uyarı: Bu tarama robots.txt uyumlu olmayan bir yöntemle toplanmıştır.", kucuk))
     if icgoruler:
         akis.append(Paragraph("Öne çıkan bulgular", h2))
         for i in icgoruler:
-            akis.append(Paragraph(f"<b>{i.baslik}.</b> {i.metin}", p))
+            akis.append(Paragraph(f"<b>{escape(i.baslik)}.</b> {escape(i.metin)}", p))
     sayi = "{:,.0f}"
     akis += [
         Paragraph("Bölge özeti", h2),

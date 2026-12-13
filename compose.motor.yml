@@ -1,0 +1,50 @@
+# Bağımsız Trendyol motoru ANA MAKİNEDE (Windows zamanlayıcısı) çalışırken kullanılır:
+#   docker compose -f docker-compose.yml -f compose.motor.yml up -d db redis migrate api worker
+# İKİNCİL seçenek. Ayrı proje adı ve imaj kullanır; ana yığının veritabanı birimine bağlanmaz.
+# Motorun durum klasörü kapsayıcılara salt okunur bağlanır; işçi yalnız acks/ alt klasörüne yazar.
+# Bu ikincil kurulumda ortak kilit klasörü bağlanmaz.
+# Bu yüzden bu kurulumda uygulamanın kendi Trendyol toplayıcıları zorla kapalıdır. Ortak kilit gerekiyorsa
+# compose.motor-konteyner.yml kullanın. Klasörler önceden var olmalı: <motor>/state/<mod>/acks
+name: dermaai-motor-host
+
+x-toplayicilar-kapali: &kapali
+  TRENDYOL_PUBLIC_COLLECTION_ENABLED: "false"
+  DERMAAI_SCRAPE_LIVE: "false"
+  DERMAAI_SCRAPE_AUTOSYNC: "false"
+
+services:
+  migrate:
+    image: dermaai-motor-app:local
+
+  api:
+    image: dermaai-motor-app:local
+    environment:
+      <<: *kapali
+      DERMAAI_MOTOR_KLASOR: /motor
+      DERMAAI_MOTOR_MOD: ${DERMAAI_MOTOR_MOD:-live}
+      DERMAAI_MOTOR_AUTOSYNC: "${DERMAAI_MOTOR_AUTOSYNC:-false}"   # API yalnız durumu gösterir; aktarımı işçi yapar
+    volumes:
+      - type: bind
+        source: ${DERMAAI_MOTOR_HOST_KLASOR:?motor klasörü gerekli}/state/${DERMAAI_MOTOR_MOD:-live}
+        target: /motor/state/${DERMAAI_MOTOR_MOD:-live}
+        read_only: true
+        bind: {create_host_path: false}
+
+  worker:
+    image: dermaai-motor-app:local
+    environment:
+      <<: *kapali
+      DERMAAI_MOTOR_KLASOR: /motor
+      DERMAAI_MOTOR_MOD: ${DERMAAI_MOTOR_MOD:-live}
+      DERMAAI_MOTOR_AUTOSYNC: "${DERMAAI_MOTOR_AUTOSYNC:-false}"
+      DERMAAI_MARKET_TICK_MINUTES: "${DERMAAI_MARKET_TICK_MINUTES:-60}"
+    volumes:
+      - type: bind
+        source: ${DERMAAI_MOTOR_HOST_KLASOR:?motor klasörü gerekli}/state/${DERMAAI_MOTOR_MOD:-live}
+        target: /motor/state/${DERMAAI_MOTOR_MOD:-live}
+        read_only: true
+        bind: {create_host_path: false}
+      - type: bind
+        source: ${DERMAAI_MOTOR_HOST_KLASOR}/state/${DERMAAI_MOTOR_MOD:-live}/acks
+        target: /motor/state/${DERMAAI_MOTOR_MOD:-live}/acks
+        bind: {create_host_path: false}

@@ -19,8 +19,8 @@ def satis_analitigi():
     u, g = r["urunler"], r["gunluk"]
     if u is None or len(u) == 0:
         bos_durum("Satıcı hesabı bağlı değil ya da sipariş yok",
-                  "Hesap ayarları → Veri kaynakları bölümünden Trendyol satıcı API bilgilerinizi girip senkronize edin "
-                  "(Professional ve Enterprise).")
+                  "Hesap ayarları → Veri kaynakları bölümünden Trendyol satıcı API bilgilerinizi girip senkronize edin.")
+        _katalog(r)
         return
     bant("Bu sayfadaki her rakam sizin kendi siparişlerinizdir. Pazar sayfalarındaki değerlendirme sayıları satış değildir.")
     c = st.columns(3)
@@ -31,3 +31,23 @@ def satis_analitigi():
         fig = px.bar(g, x="gun", y="ciro", color_discrete_sequence=[ZUMRUT], labels={"gun": "", "ciro": "Ciro (₺)"})
         grafik(_duzen(fig, 300, "Günlük ciro"))
     tablo(u, ["urun_adi", "siparis", "adet", "ciro"], 420)
+    _katalog(r)
+
+
+def _katalog(r: dict):
+    """Satıcının kendi onaylı ürün kataloğu: senkronlar arası fiyat geçmişi."""
+    if not r.get("senkron_sayisi"):
+        return
+    st.markdown("##### Kendi kataloğunuzda fiyat değişimi")
+    if r["senkron_sayisi"] < 2:
+        st.info("Fiyat değişimi için en az iki ürün senkronu gerekir.")
+    else:
+        tablo(r["fiyat_degisimi"], ["urun_adi", "marka", "kategori", "onceki_fiyat", "fiyat", "fiyat_degisim_yuzde"],
+              bos="Son iki senkron arasında fiyatı değişen ürün yok.")
+    c1, c2 = st.columns(2)
+    with c1:
+        st.caption("Markaya göre")
+        tablo(r["marka_ozeti"], ["marka", "urun", "medyan_fiyat"])
+    with c2:
+        st.caption("Kategoriye göre")
+        tablo(r["kategori_ozeti"], ["kategori", "urun", "medyan_fiyat"])

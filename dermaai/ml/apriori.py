@@ -40,16 +40,13 @@ def kurallar(kalemler: pd.DataFrame, islem_kolonu: str, kalem_kolonu: str = "kal
     tum = {frozenset([k]): int(c) for k, c in sep[kalem_kolonu].value_counts().items() if c >= esik}
     onceki, k = list(tum), 2
     while onceki and k <= max_oncul + 1:
-        adaylar = {a | b for a, b in itertools.combinations(onceki, 2)
-                   if len(a | b) == k and all(frozenset(x) in tum for x in itertools.combinations(a | b, k - 1))}
-        if not adaylar:
-            break
-        sayim = dict.fromkeys(adaylar, 0)
+        sayim: dict[frozenset, int] = {}
+        sik_kalemler = {next(iter(kalem)) for kalem in tum if len(kalem) == 1}
         for islem in islemler:
-            if len(islem) >= k:
-                for c in adaylar:
-                    if c <= islem:
-                        sayim[c] += 1
+            for kombinasyon in itertools.combinations(islem & sik_kalemler, k):
+                if k == 2 or all(frozenset(x) in tum for x in itertools.combinations(kombinasyon, k - 1)):
+                    aday = frozenset(kombinasyon)
+                    sayim[aday] = sayim.get(aday, 0) + 1
         onceki = [c for c, v in sayim.items() if v >= esik]
         tum.update({c: sayim[c] for c in onceki})
         k += 1
@@ -66,13 +63,16 @@ def kurallar(kalemler: pd.DataFrame, islem_kolonu: str, kalem_kolonu: str = "kal
                                  "lift": round(conf / (tum[frozenset([sonuc])] / n), 3)})
     if not satirlar:
         return pd.DataFrame(columns=KURAL_KOLONLARI)
-    return pd.DataFrame(satirlar).sort_values(["lift", "confidence"], ascending=False).reset_index(drop=True)
+    return pd.DataFrame(satirlar).sort_values(["lift", "confidence", "oncul", "sonuc"],
+                                             ascending=[False, False, True, True]).reset_index(drop=True)
 
 
 def ozellik_birlikteligi(df: pd.DataFrame, **kw) -> tuple[pd.DataFrame, dict]:
     k = ozellik_kalemleri(df)
     meta = {"tur": "Ürün özelliği birlikteliği (müşteri sepeti değildir)", "islem": int(k["urun_id"].nunique()),
-            "kalem_turu": int(k["kalem"].nunique()), "ozelliksiz_urun": int(len(df) - k["urun_id"].nunique())}
+            "kalem_turu": int(k["kalem"].nunique()), "ozelliksiz_urun": int(df["urun_id"].nunique() - k["urun_id"].nunique()),
+            "asgari_destek": kw.get("min_support", 0.01), "asgari_guven": kw.get("min_confidence", 0.2),
+            "asgari_ortak_gozlem": kw.get("min_adet", 3)}
     return kurallar(k, "urun_id", **kw), meta
 
 

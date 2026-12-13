@@ -45,12 +45,20 @@ class YerelIstemci:
         from ..db.session import oturum
         self._oturum = oturum
         self.kullanici_id: int | None = None
+        self.oturum_id: str | None = None
 
     def _kul(self, s):
         from ..db.models import Kullanici
+        from ..services import sessions
         k = s.get(Kullanici, self.kullanici_id) if self.kullanici_id else None
-        if k is None or not k.aktif:
+        if k is None or not k.aktif or not sessions.yetkili(s, k.id, getattr(self, "oturum_id", None)):
             raise IstemciHatasi("Oturum geçersiz. Lütfen yeniden giriş yapın.", 401)
+        return k
+
+    def _yazar(self, s):
+        from ..services import accounts
+        k = self._kul(s)
+        accounts.yazma_yetkisi(k)
         return k
 
     def _cagir(self, fn):
@@ -76,10 +84,27 @@ class YerelIstemci:
         return analysis.veri(s, analysis.Filtre(**kw), k.organizasyon_id, mod), k, mod
 
     # -- kimlik
-    def giris(self, eposta, sifre):
-        from ..services import accounts
-        k, _ = self._cagir(lambda s: accounts.giris(s, eposta, sifre))
-        self.kullanici_id = k.id
+    def giris(self, eposta, sifre, kod=None):
+        from ..services import accounts, sessions
+        from ..services.security import token_coz
+        def giris(s):
+            k = accounts.kimlik_dogrula(s, eposta, sifre)
+            sessions.mfa_dogrula(s, k, kod)
+            return k.id, token_coz(sessions.baslat(s, k)["access_token"])["sid"]
+        try:
+            self.kullanici_id, self.oturum_id = self._cagir(giris)
+        except sessions.MfaGerekli as e:
+            raise IstemciHatasi("Doğrulama uygulamanızdaki kodu veya bir kurtarma kodunu girin.", 401) from e
+
+    def cikis(self):
+        from ..services import sessions
+        if self.oturum_id:
+            try:
+                self._cagir(lambda s: sessions.iptal_et(s, self._kul(s), self.oturum_id))
+            except IstemciHatasi as e:
+                if e.kod != 401:
+                    raise
+        self.kullanici_id = self.oturum_id = None
 
     def kayit(self, organizasyon, eposta, sifre, ad_soyad=None):
         from ..services import accounts
@@ -141,9 +166,8 @@ class YerelIstemci:
         from ..services import analysis, plans
         def g(s):
             k = self._kul(s)
-            plans.etkin(k.organizasyon)
             kw, mod = _ayir(f)
-            return analysis.fiyat_takibi(s, analysis.Filtre(**kw), mod)
+            return analysis.fiyat_takibi(s, analysis.Filtre(**kw), mod, k.organizasyon_id)
         return self._cagir(g)
 
     def rapor(self, f, bicim, kapsam):
@@ -155,10 +179,38 @@ class YerelIstemci:
 
     def satis(self):
         from ..services import analysis
+        return self._cagir(lambda s: analysis.satis_raporu(s, self._kul(s).organizasyon_id))
+
+    def fiyat_endeksi(self, f=None, grup="bolge"):
+        from ..services import analysis
         def g(s):
             k = self._kul(s)
-            return {"urunler": analysis.satici_ozeti(s, k.organizasyon_id), "gunluk": analysis.satis_zaman_serisi(s, k.organizasyon_id)}
+            kw, mod = _ayir(f)
+            return analysis.fiyat_endeksi(s, analysis.Filtre(**kw), k.organizasyon_id, mod, grup)
         return self._cagir(g)
+
+    def saglayicilar(self):
+        from .. import providers
+        return self._cagir(lambda s: [asdict(d) for d in providers.durumlar(s, self._kul(s).organizasyon_id)])
+
+    def _satici_yonetici(self, s):
+        from ..services import accounts
+        k = self._kul(s)
+        if k.rol not in accounts.YONETIM_ROLLERI:
+            raise accounts.YetkiHatasi("Yönetici yetkisi gerekir.")
+        return k
+
+    def satici_test(self):
+        from ..services import collection, plans
+        def g(s):
+            k = self._satici_yonetici(s)
+            plans.ozellik_gerekli(k.organizasyon, "satici_api", "Satıcı API bağlantısı Professional ve Enterprise planlarda vardır.")
+            return collection.satici_baglanti_testi(s, k.organizasyon_id)
+        return self._cagir(g)
+
+    def satici_sil(self):
+        from ..services import collection
+        return self._cagir(lambda s: collection.satici_baglantisi_sil(s, self._satici_yonetici(s).organizasyon_id))
 
     # -- ticari
     def takip_listesi(self):
@@ -167,11 +219,11 @@ class YerelIstemci:
 
     def takip_ekle(self, tur, referans, etiket=None):
         from ..services import commercial
-        self._cagir(lambda s: commercial.takip_ekle(s, self._kul(s).organizasyon_id, tur, referans, etiket))
+        self._cagir(lambda s: commercial.takip_ekle(s, self._yazar(s).organizasyon_id, tur, referans, etiket))
 
     def takip_sil(self, oid):
         from ..services import commercial
-        self._cagir(lambda s: commercial.takip_sil(s, self._kul(s).organizasyon_id, oid))
+        self._cagir(lambda s: commercial.takip_sil(s, self._yazar(s).organizasyon_id, oid))
 
     def alarmlar(self):
         from ..services import commercial
@@ -179,11 +231,11 @@ class YerelIstemci:
 
     def alarm_ekle(self, urun_id, kural, esik):
         from ..services import commercial
-        self._cagir(lambda s: commercial.alarm_ekle(s, self._kul(s).organizasyon_id, int(urun_id), kural, float(esik)))
+        self._cagir(lambda s: commercial.alarm_ekle(s, self._yazar(s).organizasyon_id, int(urun_id), kural, float(esik)))
 
     def alarm_sil(self, aid):
         from ..services import commercial
-        self._cagir(lambda s: commercial.alarm_sil(s, self._kul(s).organizasyon_id, aid))
+        self._cagir(lambda s: commercial.alarm_sil(s, self._yazar(s).organizasyon_id, aid))
 
     def alarm_olaylari(self):
         from ..services import commercial
@@ -280,18 +332,28 @@ class YerelIstemci:
 class HttpIstemci:
     """Aynı arayüz, FastAPI üzerinden."""
 
-    def __init__(self, taban: str):
+    def __init__(self, taban: str, istemci_ip=None):
+        self.istemci_ip = istemci_ip  # tarayıcı IP'si: API hız sınırı tüm arayüz kullanıcılarını tek IP saymasın
         self.taban = taban.rstrip("/")
         self.token: str | None = None
+        self.refresh_token: str | None = None
         self.http = requests.Session()
 
-    def _istek(self, yontem, yol, params=None, json=None, ham=False):
+    def _istek(self, yontem, yol, params=None, json=None, ham=False, yeniden=True):
         bas = {"Authorization": f"Bearer {self.token}"} if self.token else {}
+        ip = self.istemci_ip() if self.istemci_ip else None
+        if ip:
+            bas["X-Forwarded-For"] = ip
         try:
-            r = self.http.request(yontem, f"{self.taban}{yol}", params=params, json=json, headers=bas, timeout=120)
+            r = self.http.request(yontem, f"{self.taban}{yol}", params=params, json=json, headers=bas, timeout=120,
+                                  allow_redirects=False)
         except requests.RequestException:
             raise IstemciHatasi("Sunucuya ulaşılamıyor. Biraz sonra tekrar deneyin.", 503)
-        if r.status_code >= 400:
+        if r.status_code == 401 and yeniden and getattr(self, "refresh_token", None) and yol not in {"/auth/giris", "/auth/kayit"}:
+            jetonlar = self._istek("POST", "/auth/yenile", json={"refresh_token": self.refresh_token}, yeniden=False)
+            self.token, self.refresh_token = jetonlar["access_token"], jetonlar["refresh_token"]
+            return self._istek(yontem, yol, params, json, ham, yeniden=False)
+        if r.status_code >= 300:
             try:
                 g = r.json()
                 mesaj, rid = g.get("detail"), g.get("istek_id")
@@ -307,8 +369,19 @@ class HttpIstemci:
         eslem = {"bolgeler": "bolge", "kategoriler": "kategori", "markalar": "marka"}
         return {**{eslem.get(k, k): v for k, v in kw.items() if v not in (None, [], "")}, "mod": mod}
 
-    def giris(self, eposta, sifre):
-        self.token = self._istek("POST", "/auth/giris", json={"eposta": eposta, "sifre": sifre})["access_token"]
+    def giris(self, eposta, sifre, kod=None):
+        alanlar = {"eposta": eposta, "sifre": sifre, **({"kod": kod} if kod else {})}
+        jetonlar = self._istek("POST", "/auth/giris", json=alanlar)
+        self.token, self.refresh_token = jetonlar["access_token"], jetonlar.get("refresh_token")
+
+    def cikis(self):
+        if self.token:
+            try:
+                self._istek("POST", "/auth/cikis")
+            except IstemciHatasi as e:
+                if e.kod not in {401, 404}:
+                    raise
+        self.token = self.refresh_token = None
 
     def kayit(self, organizasyon, eposta, sifre, ad_soyad=None):
         self._istek("POST", "/auth/kayit", json={"organizasyon": organizasyon, "eposta": eposta, "sifre": sifre, "ad_soyad": ad_soyad})
@@ -361,6 +434,18 @@ class HttpIstemci:
 
     def satis(self):
         return _dfler(self._istek("GET", "/satis/ozet"))
+
+    def fiyat_endeksi(self, f=None, grup="bolge"):
+        return _dfler(self._istek("GET", "/fiyat/endeks", params={**self._p(f), "grup": grup}))
+
+    def saglayicilar(self):
+        return self._istek("GET", "/veri/saglayicilar")
+
+    def satici_test(self):
+        return self._istek("POST", "/satici/test")
+
+    def satici_sil(self):
+        return self._istek("DELETE", "/satici/baglanti")
 
     def takip_listesi(self):
         return _df(self._istek("GET", "/takip"))
@@ -417,6 +502,6 @@ class HttpIstemci:
         self._istek("PATCH", f"/kullanicilar/{kid}", params={"aktif": aktif})
 
 
-def istemci_olustur():
+def istemci_olustur(istemci_ip=None):
     url = ayarlar().api_url
-    return HttpIstemci(url) if url else YerelIstemci()
+    return HttpIstemci(url, istemci_ip) if url else YerelIstemci()

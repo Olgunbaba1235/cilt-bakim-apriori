@@ -1,0 +1,4 @@
+# Historical CI signing fixture. Exact occurrence only.
+6b5cb0c16e553a17699961c387b7ee6a1611a03b:.github/workflows/testler.yml:generic-api-key:22
+# Historical pytest default signing fixture. Exact occurrence only.
+db47d1e8957905ea36ac3d9467e5e1a2cd853cd8:tests/conftest.py:generic-api-key:18

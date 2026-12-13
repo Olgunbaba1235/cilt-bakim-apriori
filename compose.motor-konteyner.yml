@@ -1,0 +1,93 @@
+# Bağımsız Trendyol motoru da KAPSAYICIDA çalışır; motor durumu ve toplayıcı kilidi adlı birimlerde paylaşılır:
+#   powershell -File scripts\motor_docker.ps1 -Action start|stop|status|restart|logs     (ANA DAĞITIM YOLU)
+# `name` ayrı bir compose projesidir: ana yığının (cilt-bakim-apriori) veritabanı birimine ASLA bağlanmaz.
+# compose.motor.yml ile BİRLİKTE kullanmayın. Ana makinedeki motoru ayrıca çalıştırmayın (kilit o sınırı aşmaz).
+# Canlı tarama bu dosyayla açılamaz: izin değişkenleri motora geçirilmez ve CATALOG_LIVE_SCHEDULER kapalıdır.
+name: dermaai-motor
+
+# Toplayıcı kilidi Windows ile ORTAK klasördür (DERMAAI_KILIT_KLASORU); işletim sistemi kilidi değil, kalp atışlı kiralama kullanılır.
+x-kilit: &kilit
+  DERMAAI_TRENDYOL_KILIT: /kilit
+x-kilit-baglama: &kilit-baglama
+  type: bind
+  source: ${DERMAAI_KILIT_KLASORU:?ortak kilit klasörü gerekli}
+  target: /kilit
+  bind: {create_host_path: false}
+
+services:
+  motor:
+    build: ${DERMAAI_MOTOR_KAYNAK:?motor klasörü gerekli}
+    image: dermaai-motor:local
+    labels:
+      com.dermaai.collector: trendyol-engine   # motorun Windows korumaları bu etiketi arar
+    command: ["python", "engine.py", "loop", "--mode", "${DERMAAI_MOTOR_MOD:-fixture}", "--scheduled", "--wait-on-stop", "--interval", "${DERMAAI_MOTOR_ARALIK_SANIYE:-300}"]
+    environment:
+      <<: *kilit
+      CATALOG_LIVE_SCHEDULER: "false"
+    volumes:
+      - motorstate:/motor-app/state
+      - *kilit-baglama
+    healthcheck:
+      test: ["CMD", "python", "engine.py", "health", "--mode", "${DERMAAI_MOTOR_MOD:-fixture}"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 30s
+    restart: unless-stopped   # STOP varken kapsayıcı çıkmaz, bekler; `stop` ile durdurulan yeniden açılışta da kapalı kalır
+
+  migrate:
+    image: dermaai-motor-app:local   # ana yığının dermaai-app:local imajına dokunmaz
+
+  api:
+    image: dermaai-motor-app:local
+    environment:
+      <<: *kilit
+      DERMAAI_MOTOR_KLASOR: /motor
+      DERMAAI_MOTOR_MOD: ${DERMAAI_MOTOR_MOD:-fixture}
+      DERMAAI_MOTOR_AUTOSYNC: "${DERMAAI_MOTOR_AUTOSYNC:-false}"   # API yalnız durumu gösterir; aktarımı işçi yapar
+    volumes:
+      - motorstate:/motor/state:ro
+      - *kilit-baglama
+
+  worker:
+    image: dermaai-motor-app:local
+    init: true   # SIGTERM iletilsin; aktarım tek işlemdir, yarıda kesilirse geri alınır
+    environment:
+      <<: *kilit
+      DERMAAI_MOTOR_KLASOR: /motor
+      DERMAAI_MOTOR_MOD: ${DERMAAI_MOTOR_MOD:-fixture}
+      DERMAAI_MOTOR_AUTOSYNC: "${DERMAAI_MOTOR_AUTOSYNC:-false}"
+      DERMAAI_MARKET_TICK_MINUTES: "${DERMAAI_MARKET_TICK_MINUTES:-60}"
+    volumes:
+      - motorstate:/motor/state
+      - *kilit-baglama
+
+  yedek:
+    image: postgres:16-alpine
+    entrypoint: ["sh", "/yedek.sh"]
+    command: ["dongu"]
+    environment:
+      PGPASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD gerekli}
+      DERMAAI_YEDEK_ARALIK_SAAT: "${DERMAAI_YEDEK_ARALIK_SAAT:-24}"
+      DERMAAI_YEDEK_SAKLA_GUN: "${DERMAAI_YEDEK_SAKLA_GUN:-14}"
+    volumes:
+      - ./scripts/db_yedek.sh:/yedek.sh:ro
+      - type: bind
+        source: ${DERMAAI_YEDEK_KLASORU:?yedek klasörü gerekli}
+        target: /yedek
+        bind: {create_host_path: false}
+    read_only: true
+    tmpfs: [/tmp]
+    security_opt: [no-new-privileges:true]
+    init: true
+    healthcheck:
+      test: ["CMD", "sh", "/yedek.sh", "saglik"]
+      interval: 60s
+      timeout: 10s
+      start_period: 60s
+    restart: unless-stopped
+    depends_on:
+      db: {condition: service_healthy}
+
+volumes:
+  motorstate:

@@ -1,0 +1,9 @@
+*
+!package*.json
+!index.html
+!vite.config.ts
+!tsconfig.json
+!session-gateway.ts
+!server.mjs
+!src
+!src/**

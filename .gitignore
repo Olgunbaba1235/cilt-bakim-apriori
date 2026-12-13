@@ -8,3 +8,6 @@ venv/
 data/raw/
 .pytest_cache/
 .streamlit/secrets.toml
+backups/
+
+.worktrees/

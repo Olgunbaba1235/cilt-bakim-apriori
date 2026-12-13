@@ -1,0 +1,55 @@
+services:
+  landing:
+    ports: !override ["${BIND_ADDR:-127.0.0.1}:${LANDING_HTTPS_PORT:-8444}:443"]
+    volumes:
+      - ./deploy/landing-tls.conf:/etc/nginx/dermaai-listeners/tls.conf:ro
+      - type: bind
+        source: ${LANDING_TLS_CERT:-${REACT_TLS_CERT:?TLS certificate chain required}}
+        target: /run/tls/cert.pem
+        read_only: true
+        bind: {create_host_path: false}
+      - type: bind
+        source: ${LANDING_TLS_KEY:-${REACT_TLS_KEY:?TLS private key required}}
+        target: /run/tls/key.pem
+        read_only: true
+        bind: {create_host_path: false}
+  api:
+    environment:
+      TRUSTED_PROXY_HOSTS: landing,ui,react
+  react:
+    build: ./frontend
+    restart: unless-stopped
+    environment:
+      DERMAAI_PUBLIC_ORIGIN: ${DERMAAI_PUBLIC_ORIGIN:?HTTPS origin required}
+      DERMAAI_FRONTEND_ENV: ${DERMAAI_FRONTEND_ENV:?demo or gercek required}
+    ports: ["${BIND_ADDR:-127.0.0.1}:${REACT_HTTPS_PORT:-8443}:8443"]
+    volumes:
+      - type: bind
+        source: ${REACT_TLS_CERT:?TLS certificate chain required}
+        target: /run/tls/cert.pem
+        read_only: true
+        bind: {create_host_path: false}
+      - type: bind
+        source: ${REACT_TLS_KEY:?TLS private key required}
+        target: /run/tls/key.pem
+        read_only: true
+        bind: {create_host_path: false}
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - >-
+          const u = new URL(process.env.DERMAAI_PUBLIC_ORIGIN);
+          require('https').get({host:'127.0.0.1',port:8443,path:'/api/hazir',
+          headers:{Host:u.host},servername:u.hostname,ca:[...require('tls').rootCertificates,require('fs').readFileSync('/run/tls/cert.pem')],
+          timeout:4000}, r => {r.resume(); process.exitCode = r.statusCode === 200 ? 0 : 1})
+          .on('timeout', function(){this.destroy()}).on('error', () => {process.exitCode=1});
+      interval: 15s
+      timeout: 6s
+      retries: 4
+    depends_on:
+      api: {condition: service_healthy}

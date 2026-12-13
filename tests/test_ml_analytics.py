@@ -31,6 +31,25 @@ def test_regresyon_sizinti_yok(gercek_df):
     assert "puan_sayisi" not in X.columns and "log_favori" not in X.columns
 
 
+def test_regresyon_urun_aileleri_katlar_arasinda_ayrilir(gercek_df, monkeypatch):
+    df = gercek_df.reset_index(drop=True).copy()
+    df["grup_id"] = df.index // 3
+    gercek_dogrula = regression.cross_validate
+
+    def dogrula(model, X, y, *, cv, scoring):
+        gruplar = df.loc[X.index, "grup_id"].to_numpy()
+        assert "grup_id" not in X
+        for egitim, sinama in cv:
+            assert set(gruplar[egitim]).isdisjoint(gruplar[sinama])
+        return gercek_dogrula(model, X, y, cv=cv, scoring=scoring)
+
+    monkeypatch.setattr(regression, "cross_validate", dogrula)
+    assert regression.degerlendir(df)["yeterli"]
+    df["grup_id"] = 1
+    sonuc = regression.degerlendir(df)
+    assert not sonuc["yeterli"] and not sonuc.get("performans")
+
+
 def test_eksik_hedefli_urunler_disarida_kalir(gercek_df):
     d = gercek_df.copy()
     d.loc[d.index[:50], "puan_sayisi"] = np.nan
@@ -113,6 +132,9 @@ def test_fiyat_bandi_kategori_icinde(gercek_df):
     ("altina_duserse", 90, 100, 89, True), ("altina_duserse", 90, 85, 80, False), ("altina_duserse", 90, None, 80, True),
     ("yuzde_dusus", 10, 100, 90, True), ("yuzde_dusus", 10, 100, 91, False), ("yuzde_artis", 5, 100, 106, True),
     ("yuzde_dusus", 10, None, 50, False), ("yuzde_dusus", 10, 100, None, False),
+    ("yuzde_artis", 5, 100, float("inf"), False), ("yuzde_dusus", 10, 100, -1, False),
+    ("altina_duserse", 90, 100, 0, False), ("altina_duserse", 90, float("inf"), 80, False),
+    ("altina_duserse", float("inf"), 100, 80, False),
 ])
 def test_alarm_kurallari(kural, esik, once, simdi, beklenen):
     assert pricing.alarm_tetiklendi_mi(kural, esik, once, simdi) is beklenen
@@ -148,8 +170,66 @@ def test_danisman_llm_yalniz_kanit_gonderir(gercek_df):
 
             class R:
                 def raise_for_status(self): pass
-                def json(self): return {"content": [{"type": "text", "text": "özet"}], "usage": {"input_tokens": 10, "output_tokens": 5}}
+                def json(self): return {"content": [{"type": "text", "text": '{"kanit":[1]}'}], "usage": {"input_tokens": 10, "output_tokens": 5}}
             return R()
     metin, kullanim = advisor.llm_ozeti(advisor.icgoruler(gercek_df, "T#1"), "anahtar", "model-x", oturum=O())
-    assert metin == "özet" and kullanim == {"giris": 10, "cikis": 5}
+    assert metin.startswith("[1] ") and "T#1" in metin and kullanim == {"giris": 10, "cikis": 5}
     assert "satış DEĞİLDİR" in gonderilen["json"]["system"] and gonderilen["headers"]["x-api-key"] == "anahtar"
+
+
+def test_kampanya_ozeti_kaynak_kampanya_bildirmediginde_bos_doner():
+    df = pd.DataFrame({"urun_id": [1, 2], "bolge": ["A", "A"], "kampanyalar": [[], []]})
+    assert pricing.kampanya_ozeti(df).empty
+
+
+def test_regresyon_hedefle_spearman_korelasyonu_dondurur(gercek_df):
+    r = regression.degerlendir(gercek_df)
+    assert r["yeterli"]
+    k = r["korelasyon"]
+    assert {"degisken", "korelasyon"} <= set(k.columns) and len(k) >= 2
+    assert k["korelasyon"].between(-1, 1).all()
+    assert "log_favori" not in set(k["degisken"])
+    assert "log_favori" in set(regression.degerlendir(gercek_df, favori_dahil=True)["korelasyon"]["degisken"])
+
+
+def test_regresyon_tam_korelasyon_matrisi_simetrik_ve_hedefi_icerir(gercek_df):
+    from dermaai.ml import regression
+    r = regression.degerlendir(gercek_df)
+    if not r["yeterli"]:
+        import pytest
+        pytest.skip("örnek veri regresyon için yetersiz")
+    m = r["korelasyon_matrisi"].pivot(index="satir", columns="sutun", values="deger")
+    assert "log(değerlendirme)" in m.columns and (m.values == m.values.T).all() or abs(m.values - m.values.T).max() < 1e-9
+    assert abs(m.to_numpy()).max() <= 1.0 and all(abs(m.loc[c, c] - 1.0) < 1e-9 for c in m.columns)
+
+
+def _hedonik_df(n=200, sinyal=True, seed=0):
+    import numpy as np, pandas as pd
+    rng = np.random.default_rng(seed)
+    kat = rng.choice(["Serum", "Krem", "Tonik", "Maske"], n)
+    baz = {"Serum": 300.0, "Krem": 200.0, "Tonik": 120.0, "Maske": 90.0}
+    fiyat = np.array([baz[k] for k in kat]) * (np.exp(rng.normal(0, 0.1, n)) if sinyal else np.exp(rng.normal(0, 1, n)))
+    if not sinyal:
+        fiyat = np.exp(rng.normal(4.5, 0.6, n))
+    return pd.DataFrame({"urun_id": np.arange(n), "grup_id": np.arange(n) // 2, "ad": "x", "marka": [f"M{i % 7}" for i in range(n)], "yaprak_kategori": kat,
+                         "bolge": "Yüz", "fiyat": fiyat, "puan": rng.uniform(3, 5, n), "puan_sayisi": [None] * n, "birim_miktar": rng.choice([30.0, 50.0, 100.0], n)})
+
+
+def test_hedonik_fiyat_ratingcount_olmadan_calisir_ve_tabani_gecer():
+    from dermaai.ml import regression
+    d = _hedonik_df()
+    r = regression.hedonik_fiyat(d)
+    assert r["yeterli"] is True and r["hedef"] == "log(fiyat)" and "ndirim" in r["not"]
+    p = r["performans"].set_index("model")
+    assert p.loc["Ridge regresyon", "r2_ort"] > 0.8 > p.loc["Taban (ortalama)", "r2_ort"] - 0.5      # gerçek sinyal: kategoriye bağlı fiyat
+    assert p.loc["Taban (ortalama)", "r2_ort"] <= 0.0 + 1e-6                                          # taban model ortalamayı tahmin eder, R² ≈ ≤0
+    assert regression.degerlendir(d)["yeterli"] is False                                              # mevcut regresyon hedefi sessizce DEĞİŞMEDİ
+
+
+def test_hedonik_fiyat_sinyal_yokken_basari_uydurmaz_ve_az_veride_reddeder():
+    from dermaai.ml import regression
+    r = regression.hedonik_fiyat(_hedonik_df(sinyal=False))
+    p = r["performans"].set_index("model")
+    assert p.loc["Ridge regresyon", "r2_ort"] < 0.2                                                   # rastgele fiyatta yüksek R² üretilmez
+    az = regression.hedonik_fiyat(_hedonik_df(n=30))
+    assert az["yeterli"] is False and "en az" in az["gerekce"]

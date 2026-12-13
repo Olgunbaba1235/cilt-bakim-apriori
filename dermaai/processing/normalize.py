@@ -63,7 +63,8 @@ def kayit_normalize(kayit: dict) -> tuple[dict, dict] | None:
     if isinstance(puan_k, dict):
         if puan_k.get("totalCount") is not None:
             puan_sayisi = int(puan_k["totalCount"])
-        if puan_sayisi and puan_k.get("averageRating") is not None:
+        # Değerlendirme sayısı bilinmiyorsa (ör. yalnız reviewCount veren kaynak) ortalama puan yine alınır; sayı 0 ise puan anlamsızdır.
+        if (puan_sayisi is None or puan_sayisi > 0) and puan_k.get("averageRating") is not None:
             puan = round(float(puan_k["averageRating"]), 3)
 
     sosyal = {k.get("key"): k.get("value") for k in (u.get("socialProof") or []) if isinstance(k, dict)}
@@ -90,6 +91,11 @@ def kayit_normalize(kayit: dict) -> tuple[dict, dict] | None:
         "paket_adedi": olcu.paket_adedi if olcu else None,
         "icerikler": icerikleri_bul(ad),
     }
+    for alan in ("kategori_yolu", "satici", "teklifler", "yorum_ozeti"):      # lisanslı kaynaktan doğrulanmış zengin alanlar (urun_bilgisi JSON'unda saklanır)
+        if u.get(alan):
+            urun[alan] = u[alan]
+    if inci := kayit.get("inci_beyan"):
+        urun["inci_beyan"] = inci
     anlik = {
         "urun_id": int(urun_id),
         "nav_kategori_id": kayit.get("kategori_id"),
@@ -142,7 +148,7 @@ def cerceve(urunler: dict[int, dict], anliklar: list[dict], reklam_dahil: bool =
     A = pd.DataFrame(anliklar)
     U = pd.DataFrame(list(urunler.values())).rename(columns={"id": "urun_id"})
     df = A.merge(U[["urun_id", "ad", "marka", "yaprak_kategori", "bolge", "url", "birim", "birim_miktar", "paket_adedi",
-                    "icerikler"]], on="urun_id", how="left")
+                    "icerikler", "grup_id"]], on="urun_id", how="left")
     if not reklam_dahil:
         df = df[~df["reklam"]]
     for k in ["fiyat", "liste_fiyati", "indirim_orani", "puan", "puan_sayisi", "favori_sayisi", "siparis_rozeti_min",

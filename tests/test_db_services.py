@@ -66,6 +66,8 @@ def test_basarisiz_ve_kismi_tarama_aktif_veriyi_ezmez(db_ortami, ham_kayitlar):
 
 
 def test_uyumlu_tarama_alarm_ve_fiyat_degisimi(db_ortami, ham_kayitlar):
+    from sqlalchemy import event
+
     with db_ortami.oturum() as s:
         ingestion.eski_veriyi_aktar(s, ESKI)
         k = accounts.kayit(s, "Test A.Ş.", "sahip@ornek.com", "cok-guclu-parola-1")
@@ -73,11 +75,24 @@ def test_uyumlu_tarama_alarm_ve_fiyat_degisimi(db_ortami, ham_kayitlar):
         t0 = ingestion.taramayi_kaydet(s, _sonuc("success", 24, 24, "2026-12-06T06:00:00+00:00"),
                                        _kayitlar(ham_kayitlar, "2026-12-06T06:00:00+00:00"))
         commercial.alarm_ekle(s, k.organizasyon_id, urun_id, "yuzde_dusus", 5)
+        commercial.alarm_ekle(s, k.organizasyon_id, urun_id, "yuzde_dusus", 8)
         t1 = ingestion.taramayi_kaydet(s, _sonuc("success", 24, 24, "2026-12-07T06:00:00+00:00"),
                                        _kayitlar(ham_kayitlar, "2026-12-07T06:00:00+00:00", fiyat_carpani=0.9))
         assert t0.terfi and t1.terfi and dataset.aktif_tarama(s).id == t1.id
         assert dataset.aktif_tarama(s, "demo").karantina  # demo ayrı kalır
-        assert commercial.alarmlari_degerlendir(s, t1) == 1
+        statements = []
+
+        def count_selects(_connection, _cursor, statement, *_):
+            if statement.lstrip().upper().startswith("SELECT"):
+                statements.append(statement)
+
+        engine = db_ortami.motor()
+        event.listen(engine, "before_cursor_execute", count_selects)
+        try:
+            assert commercial.alarmlari_degerlendir(s, t1) == 2
+        finally:
+            event.remove(engine, "before_cursor_execute", count_selects)
+        assert len(statements) == 2
         assert commercial.alarmlari_degerlendir(s, t1) == 0
         olay = commercial.alarm_olaylari(s, k.organizasyon_id).iloc[0]
         assert olay["yeni_fiyat"] == pytest.approx(olay["onceki_fiyat"] * 0.9, rel=0.01)
@@ -165,6 +180,9 @@ def test_deneme_bitince_erisim_kapanir(db_ortami):
 
 
 class _SahteSatici:
+    def urunler(self):
+        return []
+
     def siparis_satirlari(self, bas, bit):
         yield {"siparis_no": "1", "paket_id": 10, "siparis_tarihi": dt.datetime.now(dt.timezone.utc), "durum": "Delivered",
                "urun_icerik_id": 5, "barkod": "A", "urun_adi": "Krem", "adet": 2, "birim_fiyat": 100.0, "satir_tutari": 200.0}

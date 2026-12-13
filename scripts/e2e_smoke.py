@@ -49,7 +49,8 @@ bekle(f"{LANDING}/healthz")
 @adim("API hazırlık: veritabanı + şema sürümü")
 def _():
     r = requests.get(f"{API}/hazir", timeout=10).json()
-    assert r["veritabani"] == "ok" and r["sema_surumu"] == "0002", r
+    assert r["veritabani"] == "ok" and r["sema_surumu"] == "0016", r
+    assert r["hiz_siniri"] == "redis" and r["redis"] == "ok", r
 
 
 @adim("Landing sayfası ve API vekili (/api/planlar)")
@@ -104,6 +105,20 @@ def _():
 @adim("Kimliksiz erişim reddedilir")
 def _():
     assert requests.get(f"{API}/takip", timeout=10).status_code == 401
+
+
+@adim("Veri kaynakları: API anahtarı yokluğu açıkça bildiriliyor")
+def _():
+    k = {x["kod"]: x for x in requests.get(f"{API}/veri/saglayicilar", headers=basliklar, timeout=10).json()}
+    assert k["trendyol_seller_api"]["hazir"] is False
+    assert any("API anahtarı yok" in e for e in k["trendyol_seller_api"]["eksikler"])
+
+
+@adim("Uydurma X-Forwarded-For ile giriş hız sınırı aşılamıyor (Redis)")
+def _():
+    kodlar = [requests.post(f"{API}/auth/giris", json={"eposta": "yok@ornek.com", "sifre": "yanlis-parola-1"},
+                            headers={"X-Forwarded-For": f"10.9.{i}.1"}, timeout=10).status_code for i in range(15)]
+    assert 429 in kodlar, kodlar
 
 
 @adim("Arayüz giriş sayfası yükleniyor")

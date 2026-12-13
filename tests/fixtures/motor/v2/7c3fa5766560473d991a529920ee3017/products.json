@@ -1,0 +1,51 @@
+[
+  {
+    "schema_version": 1,
+    "source": "synthetic",
+    "platform": "trendyol",
+    "platform_urun_id": "98000",
+    "varyant_id": "F0",
+    "url": "https://www.trendyol.com/ornek/serum-p-98000",
+    "zaman": "2026-12-12T22:46:07.388048+00:00",
+    "ad": "Sentetik serum",
+    "marka": "Fixture",
+    "kategori_yolu": [
+      "serum"
+    ],
+    "fiyat": 119.9,
+    "onceki_fiyat": 149.9,
+    "indirimli_fiyat": 119.9,
+    "para_birimi": "TRY",
+    "stok_durumu": "stokta",
+    "barkod": "4006381333931",
+    "miktar_metni": "30 ml",
+    "ozellikler": {
+      "Miktar": "30 ml",
+      "INCI": "Aqua"
+    },
+    "inci": "Aqua",
+    "puan": 4.5,
+    "yorum_sayisi": 2,
+    "degerlendirme_sayisi": null,
+    "favori_sayisi": null,
+    "satici_adi": "Örnek mağaza",
+    "satici_teklifleri": [
+      {
+        "satici": "Örnek mağaza",
+        "fiyat": 119.9,
+        "para_birimi": "TRY",
+        "stok_durumu": "stokta"
+      }
+    ],
+    "yorumlar": [
+      {
+        "puan": 5.0
+      }
+    ],
+    "gorsel_url": "https://example.invalid/fixture.jpg",
+    "kaynak_ozet": "7a9a438ac463137ab35743813e50e2445d1c3fabff6686dfc682c024dbda2736",
+    "marka_norm": "fixture",
+    "kategori_norm": "serum",
+    "uyarilar": []
+  }
+]

@@ -1,9 +1,11 @@
 """Ticari özellikler: rakip/ürün takip listesi ve fiyat alarmları."""
 from __future__ import annotations
 
+import math
+
 import pandas as pd
-from sqlalchemy import func, select
-from sqlalchemy.orm import Session
+from sqlalchemy import and_, func, select
+from sqlalchemy.orm import Session, aliased
 
 from ..analytics.pricing import KURALLAR, alarm_tetiklendi_mi
 from ..db.models import AlarmOlayi, FiyatAlarmi, Organizasyon, Tarama, TakipOgesi, Urun, UrunAnlik
@@ -15,11 +17,11 @@ TAKIP_TURLERI = ("urun", "marka", "kategori")
 def takip_ekle(s: Session, organizasyon_id: int, tur: str, referans: str, etiket: str | None = None) -> TakipOgesi:
     if tur not in TAKIP_TURLERI:
         raise ValueError("Takip türü urun, marka ya da kategori olmalı.")
+    org = s.scalar(select(Organizasyon).where(Organizasyon.id == organizasyon_id).with_for_update())
     mevcut = s.scalar(select(TakipOgesi).where(TakipOgesi.organizasyon_id == organizasyon_id, TakipOgesi.tur == tur,
                                                TakipOgesi.referans == str(referans)))
     if mevcut:  # zaten takipteyse limit sayılmaz
         return mevcut
-    org = s.get(Organizasyon, organizasyon_id)
     sayi = s.scalar(select(func.count()).select_from(TakipOgesi).where(TakipOgesi.organizasyon_id == organizasyon_id))
     plans.limit_kontrol(org, "takip", sayi)
     o = TakipOgesi(organizasyon_id=organizasyon_id, tur=tur, referans=str(referans), etiket=etiket)
@@ -46,11 +48,11 @@ def takip_listesi(s: Session, organizasyon_id: int) -> pd.DataFrame:
 def alarm_ekle(s: Session, organizasyon_id: int, urun_id: int, kural: str, esik: float) -> FiyatAlarmi:
     if kural not in KURALLAR:
         raise ValueError(f"Kural şunlardan biri olmalı: {', '.join(KURALLAR)}")
-    if esik <= 0:
+    if not math.isfinite(esik) or esik <= 0:
         raise ValueError("Eşik pozitif olmalı.")
     if s.get(Urun, urun_id) is None:
         raise ValueError("Ürün bulunamadı.")
-    org = s.get(Organizasyon, organizasyon_id)
+    org = s.scalar(select(Organizasyon).where(Organizasyon.id == organizasyon_id).with_for_update())
     sayi = s.scalar(select(func.count()).select_from(FiyatAlarmi).where(FiyatAlarmi.organizasyon_id == organizasyon_id,
                                                                          FiyatAlarmi.aktif.is_(True)))
     plans.limit_kontrol(org, "alarm", sayi)
@@ -83,15 +85,17 @@ def alarmlari_degerlendir(s: Session, tarama: Tarama) -> int:
     onceki = s.scalar(select(Tarama.id).where(Tarama.terfi.is_(True), Tarama.karantina.is_(False),
                                               Tarama.baslangic < tarama.baslangic)
                       .order_by(Tarama.baslangic.desc()).limit(1))
+    yeni, eski = aliased(UrunAnlik), aliased(UrunAnlik)
+    adaylar = (select(FiyatAlarmi.id, FiyatAlarmi.kural, FiyatAlarmi.esik, eski.fiyat, yeni.fiyat)
+               .join(yeni, and_(yeni.tarama_id == tarama.id, yeni.urun_id == FiyatAlarmi.urun_id))
+               .outerjoin(eski, and_(eski.tarama_id == onceki, eski.urun_id == FiyatAlarmi.urun_id))
+               .where(FiyatAlarmi.aktif.is_(True), ~select(AlarmOlayi.id).where(
+                   AlarmOlayi.alarm_id == FiyatAlarmi.id, AlarmOlayi.tarama_id == tarama.id).exists()))
     sayi = 0
-    for a in s.scalars(select(FiyatAlarmi).where(FiyatAlarmi.aktif.is_(True))):
-        yeni = s.scalar(select(UrunAnlik.fiyat).where(UrunAnlik.tarama_id == tarama.id, UrunAnlik.urun_id == a.urun_id))
-        eski = s.scalar(select(UrunAnlik.fiyat).where(UrunAnlik.tarama_id == onceki, UrunAnlik.urun_id == a.urun_id)) if onceki else None
-        if alarm_tetiklendi_mi(a.kural, a.esik, eski, yeni):
-            var = s.scalar(select(AlarmOlayi.id).where(AlarmOlayi.alarm_id == a.id, AlarmOlayi.tarama_id == tarama.id))
-            if not var:
-                s.add(AlarmOlayi(alarm_id=a.id, tarama_id=tarama.id, onceki_fiyat=eski, yeni_fiyat=yeni))
-                sayi += 1
+    for aid, kural, esik, eski_fiyat, yeni_fiyat in s.execute(adaylar):
+        if alarm_tetiklendi_mi(kural, esik, eski_fiyat, yeni_fiyat):
+            s.add(AlarmOlayi(alarm_id=aid, tarama_id=tarama.id, onceki_fiyat=eski_fiyat, yeni_fiyat=yeni_fiyat))
+            sayi += 1
     s.flush()
     return sayi
 

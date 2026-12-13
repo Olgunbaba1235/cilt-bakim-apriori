@@ -1,11 +1,9 @@
-# Üretime yakın yerel yığın: PostgreSQL + API + Arayüz + günlük iş + landing (nginx).
-# Gizli değerler .env dosyasından gelir (bkz. .env.example). Veritabanı portu dışarı açılmaz.
+# Üretime yakın yerel yığın: PostgreSQL + Redis + API + Arayüz + günlük iş + landing (nginx).
+# Gizli değerler .env dosyasından gelir (bkz. .env.example). Veritabanı ve Redis portları dışarı açılmaz;
+# diğer portlar varsayılan olarak yalnız 127.0.0.1'de dinler (BIND_ADDR ile değiştirilir).
 x-uygulama: &uygulama
   build: .
-  env_file: .env
-  environment: &ortam
-    DERMAAI_ENV: production
-    DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-dermaai}:${POSTGRES_PASSWORD:?POSTGRES_PASSWORD gerekli}@db:5432/${POSTGRES_DB:-dermaai}
+  image: dermaai-app:local   # tek imaj, tüm Python servisleri paylaşır
   restart: unless-stopped
 
 services:
@@ -23,9 +21,22 @@ services:
       retries: 20
     restart: unless-stopped
 
+  redis:
+    image: redis:7.4-alpine
+    command: ["redis-server", "--save", "", "--appendonly", "yes", "--appendfsync", "everysec", "--maxmemory", "128mb", "--maxmemory-policy", "noeviction"]
+    volumes: [redisdata:/data]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    restart: unless-stopped
+
   migrate:
     <<: *uygulama
-    command: ["alembic", "upgrade", "head"]
+    environment:
+      DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-dermaai}:${POSTGRES_PASSWORD:?POSTGRES_PASSWORD gerekli}@db:5432/${POSTGRES_DB:-dermaai}
+    command: ["sh", "-ec", "alembic upgrade head && python -m dermaai.db.runtime_roles"]
     restart: "no"
     depends_on:
       db: {condition: service_healthy}
@@ -33,11 +44,48 @@ services:
   api:
     <<: *uygulama
     command: ["uvicorn", "dermaai.api.main:app", "--host", "0.0.0.0", "--port", "8000", "--no-access-log",
-              "--proxy-headers", "--forwarded-allow-ips", "*"]
+              "--no-proxy-headers"]
     environment:
-      <<: *ortam
+      DERMAAI_ENV: production
+      DATABASE_URL: ${DERMAAI_APP_DATABASE_URL:?DERMAAI_APP_DATABASE_URL gerekli}
+      FERNET_KEY: "${FERNET_KEY:-}"
+      TRENDYOL_SELLER_API_ENV: "${TRENDYOL_SELLER_API_ENV:-prod}"
+      TRENDYOL_PUBLIC_COLLECTION_ENABLED: "${TRENDYOL_PUBLIC_COLLECTION_ENABLED:-false}"
+      TRENDYOL_PUBLIC_PAGES: "${TRENDYOL_PUBLIC_PAGES:-3}"
+      TRENDYOL_DELAY_MIN: "${TRENDYOL_DELAY_MIN:-3}"
+      TRENDYOL_DELAY_MAX: "${TRENDYOL_DELAY_MAX:-6}"
+      TRENDYOL_USER_AGENT: "${TRENDYOL_USER_AGENT:-DermaAI-MarketResearch/0.4 (+iletisim@ornek.com)}"
+      SCAN_MIN_COVERAGE: "${SCAN_MIN_COVERAGE:-0.8}"
+      SCAN_MIN_PRODUCTS: "${SCAN_MIN_PRODUCTS:-100}"
+      SCAN_MAX_MISSING_PRICE: "${SCAN_MAX_MISSING_PRICE:-0.05}"
+      LOG_LEVEL: "${LOG_LEVEL:-INFO}"
+      SECRET_KEY: "${SECRET_KEY:-}"
+      ACCESS_TOKEN_MINUTES: "${ACCESS_TOKEN_MINUTES:-480}"
+      PLATFORM_ADMIN_EMAILS: "${PLATFORM_ADMIN_EMAILS:-}"
+      PLATFORM_ADMIN_USER_IDS: "${PLATFORM_ADMIN_USER_IDS:-}"
+      CORS_ORIGINS: "${CORS_ORIGINS:-}"
+      RATE_LIMIT_ENABLED: "${RATE_LIMIT_ENABLED:-true}"
+      RATE_LIMIT_DEFAULT_PER_MIN: "${RATE_LIMIT_DEFAULT_PER_MIN:-240}"
+      RATE_LIMIT_AUTH_PER_MIN: "${RATE_LIMIT_AUTH_PER_MIN:-10}"
+      RATE_LIMIT_DEMO_PER_MIN: "${RATE_LIMIT_DEMO_PER_MIN:-5}"
+      RATE_LIMIT_LLM_PER_MIN: "${RATE_LIMIT_LLM_PER_MIN:-10}"
+      RATE_LIMIT_WEBHOOK_PER_MIN: "${RATE_LIMIT_WEBHOOK_PER_MIN:-120}"
+      RATE_LIMIT_IMPORT_PER_MIN: "${RATE_LIMIT_IMPORT_PER_MIN:-6}"
+      DERMAAI_FILE_IMPORT_MODE: "${DERMAAI_FILE_IMPORT_MODE:-kapali}"
+      PLAN_FIYAT_BASLANGIC: "${PLAN_FIYAT_BASLANGIC:-1490}"
+      PLAN_FIYAT_PROFESYONEL: "${PLAN_FIYAT_PROFESYONEL:-4990}"
+      PLAN_FIYAT_KURUMSAL: "${PLAN_FIYAT_KURUMSAL:-}"
+      ODEME_SAGLAYICI: "${ODEME_SAGLAYICI:-manuel}"
+      DERMAAI_CONTACT_EMAIL: "${DERMAAI_CONTACT_EMAIL:-}"
+      ANTHROPIC_API_KEY: "${ANTHROPIC_API_KEY:-}"
+      DERMAAI_EXTERNAL_AI_ENABLED: "${DERMAAI_EXTERNAL_AI_ENABLED:-false}"
+      DERMAAI_LLM_MODEL: "${DERMAAI_LLM_MODEL:-claude-sonnet-5-5}"
+      LLM_GIRIS_USD_MTOK: "${LLM_GIRIS_USD_MTOK:-}"
+      LLM_CIKIS_USD_MTOK: "${LLM_CIKIS_USD_MTOK:-}"
+      REDIS_URL: redis://redis:6379/0
       TRUST_PROXY_HEADERS: "true"
-    ports: ["${API_PORT:-8000}:8000"]
+      TRUSTED_PROXY_HOSTS: landing,ui   # X-Forwarded-For yalnız bu konteynerlerden kabul edilir
+    ports: ["${BIND_ADDR:-127.0.0.1}:${API_PORT:-8000}:8000"]
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/hazir', timeout=4)"]
       interval: 10s
@@ -45,15 +93,17 @@ services:
       retries: 12
     depends_on:
       migrate: {condition: service_completed_successfully}
+      redis: {condition: service_healthy}
 
   ui:
     <<: *uygulama
+    env_file: []
     environment:
-      <<: *ortam
+      DERMAAI_ENV: production
       DERMAAI_API_URL: http://api:8000
     command: ["streamlit", "run", "dermaai/ui/app.py", "--server.port", "8501", "--server.address", "0.0.0.0",
               "--browser.gatherUsageStats", "false"]
-    ports: ["${UI_PORT:-8501}:8501"]
+    ports: ["${BIND_ADDR:-127.0.0.1}:${UI_PORT:-8501}:8501"]
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8501/_stcore/health', timeout=4)"]
       interval: 10s
@@ -66,7 +116,21 @@ services:
     <<: *uygulama
     command: ["python", "-m", "dermaai.cli", "worker"]
     environment:
-      <<: *ortam
+      DERMAAI_ENV: production
+      DATABASE_URL: ${DERMAAI_WORKER_DATABASE_URL:?DERMAAI_WORKER_DATABASE_URL gerekli}
+      FERNET_KEY: "${FERNET_KEY:-}"
+      TRENDYOL_SELLER_API_ENV: "${TRENDYOL_SELLER_API_ENV:-prod}"
+      TRENDYOL_PUBLIC_COLLECTION_ENABLED: "${TRENDYOL_PUBLIC_COLLECTION_ENABLED:-false}"
+      TRENDYOL_PUBLIC_PAGES: "${TRENDYOL_PUBLIC_PAGES:-3}"
+      TRENDYOL_DELAY_MIN: "${TRENDYOL_DELAY_MIN:-3}"
+      TRENDYOL_DELAY_MAX: "${TRENDYOL_DELAY_MAX:-6}"
+      TRENDYOL_USER_AGENT: "${TRENDYOL_USER_AGENT:-DermaAI-MarketResearch/0.4 (+iletisim@ornek.com)}"
+      SCAN_MIN_COVERAGE: "${SCAN_MIN_COVERAGE:-0.8}"
+      SCAN_MIN_PRODUCTS: "${SCAN_MIN_PRODUCTS:-100}"
+      SCAN_MAX_MISSING_PRICE: "${SCAN_MAX_MISSING_PRICE:-0.05}"
+      LOG_LEVEL: "${LOG_LEVEL:-INFO}"
+      DAILY_UPDATE_HOUR: "${DAILY_UPDATE_HOUR:-6}"
+      DERMAAI_WEEKLY_REPORTS_ENABLED: "${DERMAAI_WEEKLY_REPORTS_ENABLED:-false}"
       RAW_DATA_DIR: /app/data/raw
     volumes: [rawdata:/app/data/raw]
     healthcheck:
@@ -80,9 +144,9 @@ services:
       - ./landing:/usr/share/nginx/html:ro
       - ./deploy/nginx-landing.conf:/etc/nginx/conf.d/default.conf:ro
       - ./deploy/proxy_ortak.conf:/etc/nginx/proxy_ortak.conf:ro
-    ports: ["${LANDING_PORT:-8080}:80"]
+    ports: ["${BIND_ADDR:-127.0.0.1}:${LANDING_PORT:-8080}:80"]
     healthcheck:
-      test: ["CMD", "wget", "-qO-", "http://localhost/healthz"]
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1/healthz"]
       interval: 10s
       retries: 6
     depends_on:
@@ -90,5 +154,6 @@ services:
     restart: unless-stopped
 
 volumes:
+  redisdata:
   pgdata:
   rawdata:

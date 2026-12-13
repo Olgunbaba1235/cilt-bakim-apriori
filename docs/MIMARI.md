@@ -44,6 +44,20 @@ Kurallar:
 4. **Aktif veri seti:** terfi etmiş en son tarama. Fiyat geçmişi ve zaman serisi, terfi etmiş tüm taramaları kullanır.
 5. **Alarmlar:** yeni bir tarama terfi edince aktif fiyat alarmları değerlendirilir. Aynı alarm-tarama çifti için tek olay yazılır.
 
+## Veri sağlayıcıları (`dermaai/providers`)
+
+| Sağlayıcı | Kapsam | Ne gerekir |
+|---|---|---|
+| Trendyol Satıcı API | Organizasyon (yalnız sahibi görür) | `FERNET_KEY` + müşterinin Satıcı ID, API Key, API Secret değerleri |
+| Lisanslı CSV | Platform (ortak pazar verisi) | `python -m dermaai.cli import-file dosya.csv --kaynak … --lisans … --veri-tarihi … --evet` |
+| Trendyol kamu sayfaları | Platform | Varsayılan kapalı; yazılı izin sonrası `TRENDYOL_PUBLIC_COLLECTION_ENABLED=true` |
+| Demo (karantina) | Yalnız Demo modu | `import-legacy` |
+
+Durumlar `GET /veri/saglayicilar`, `python -m dermaai.cli providers` ve Hesap ayarları → Veri kaynakları ekranında görünür.
+
+CSV kolonları: `urun_id` (Trendyol contentId), `ad`, `marka`, `kategori`, `fiyat`; isteğe bağlı `liste_fiyati`, `puan`, `puan_sayisi`, `url`.
+Normal terfi kapıları uygulanır (varsayılan: en az 100 ürün, %80 geçerli satır).
+
 ## Satıcı verisi
 
 `collectors.trendyol_seller` resmi Partner API'yi kullanır (sipariş akışı `orders/stream`, ürünler). Kimlik bilgileri `seller_connections` tablosunda Fernet ile şifreli saklanır. Sipariş satırları ayrı bir tabloya (`seller_order_lines`) yazılır ve kamu veri setinin yerine geçmez. Gerçek satış (adet, ciro) ve gerçek sepet analizi yalnız bu veriden ve yalnız o organizasyon için hesaplanır.

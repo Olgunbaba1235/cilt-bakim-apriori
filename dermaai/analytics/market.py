@@ -28,16 +28,24 @@ def hhi(degerler: pd.Series) -> float:
     return float(((degerler / toplam * 100) ** 2).sum())
 
 
+def _birim_medyan(d: pd.DataFrame) -> float:
+    olculen = d[d["birim_fiyat_100"].notna()]
+    birimler = olculen["birim"].unique()
+    return float(olculen["birim_fiyat_100"].median()) if len(birimler) == 1 and birimler[0] in ("ml", "g") else np.nan
+
+
 def kategori_ozeti(df: pd.DataFrame, grup: str = "yaprak_kategori") -> pd.DataFrame:
     satirlar = []
     for ad, g in df.groupby(grup):
         mdeg = g.groupby("marka")["puan_sayisi"].sum(min_count=1).dropna().sort_values(ascending=False)
+        bilinen = int((g["marka"].notna() & g["puan_sayisi"].notna()).sum())
+        yogunluk_yeterli = bilinen >= 5 and bilinen / len(g) >= 0.5
         satirlar.append({
             grup: ad,
             "urun": len(g),
             "marka": g["marka"].nunique(),
             "medyan_fiyat": g["fiyat"].median(),
-            "medyan_birim_fiyat_100": g["birim_fiyat_100"].median(),
+            "medyan_birim_fiyat_100": _birim_medyan(g),
             "agirlikli_puan": agirlikli_puan(g),
             "toplam_degerlendirme": g["puan_sayisi"].sum(min_count=1),
             "degerlendirme_bilinen_urun": int(g["puan_sayisi"].notna().sum()),
@@ -47,7 +55,8 @@ def kategori_ozeti(df: pd.DataFrame, grup: str = "yaprak_kategori") -> pd.DataFr
             "resmi_satici_orani": float(g["resmi_satici"].dropna().astype(bool).mean()) if g["resmi_satici"].notna().any() else np.nan,
             "lider_marka": mdeg.index[0] if len(mdeg) else None,
             "lider_marka_degerlendirme_payi": float(mdeg.iloc[0] / mdeg.sum()) if len(mdeg) and mdeg.sum() else np.nan,
-            "degerlendirme_yogunlasmasi_hhi": hhi(mdeg) if len(mdeg) else np.nan,
+            "rekabet_kapsami": bilinen / len(g),
+            "degerlendirme_yogunlasmasi_hhi": hhi(mdeg) if yogunluk_yeterli and len(mdeg) else np.nan,
         })
     return pd.DataFrame(satirlar).sort_values("toplam_degerlendirme", ascending=False, na_position="last").reset_index(drop=True)
 
@@ -55,9 +64,10 @@ def kategori_ozeti(df: pd.DataFrame, grup: str = "yaprak_kategori") -> pd.DataFr
 def kategori_firsat_skoru(ozet: pd.DataFrame, agirliklar: dict | None = None, min_urun: int = 5) -> pd.DataFrame:
     """Sezgisel skor: ilgi yüksek, memnuniyet düşük, marka sayısı az olan alt kategoriler öne çıkar."""
     a = agirliklar or FIRSAT_AGIRLIKLARI
-    o = ozet[(ozet["urun"] >= min_urun) & ozet["toplam_degerlendirme"].notna() & ozet["agirlikli_puan"].notna()].copy()
-    if o.empty:
-        return o
+    o = ozet[(ozet["urun"] >= min_urun) & (ozet["toplam_degerlendirme"] > 0) & ozet["agirlikli_puan"].notna()
+             & (ozet["degerlendirme_bilinen_urun"] >= ozet["urun"] * 0.5)].copy()
+    if len(o) < 2:
+        return o.iloc[0:0].assign(firsat_skoru=pd.Series(dtype=float))
     o["bilesen_ilgi"] = o["toplam_degerlendirme"].rank(pct=True)
     o["bilesen_memnuniyet_acigi"] = 1 - o["agirlikli_puan"].rank(pct=True)
     o["bilesen_rekabet_azligi"] = 1 - o["marka"].rank(pct=True)
@@ -73,19 +83,22 @@ def urun_firsat_skoru(df: pd.DataFrame, agirliklar: dict | None = None, min_grup
     """
     a = agirliklar or URUN_FIRSAT_AGIRLIKLARI
     d = df.dropna(subset=["puan", "puan_sayisi", "fiyat"]).copy()
-    d["deger_olcusu"] = np.where(d["birim_fiyat_100"].notna(), "birim fiyat", "fiyat")
-    d["_olcu"] = d["birim_fiyat_100"].fillna(d["fiyat"])
+    d = d[(d["fiyat"] > 0) & (d["puan_sayisi"] > 0)].copy()
+    birimli = d["birim"].isin(["ml", "g"]) & (d["birim_fiyat_100"] > 0)
+    d["deger_olcusu"] = np.where(birimli, "100 " + d["birim"].fillna("") + " fiyatı", "paket fiyatı")
+    d["_olcu"] = d["birim_fiyat_100"].where(birimli, d["fiyat"])
     parcalar = []
     for _, g in d.groupby(["yaprak_kategori", "deger_olcusu"]):
         if len(g) < min_grup:
             continue
         g = g.copy()
+        g["emsal_urun"] = len(g) - 1
         g["bilesen_puan"] = g["puan"].rank(pct=True)
         g["bilesen_ilgi"] = g["puan_sayisi"].rank(pct=True)
         g["bilesen_deger"] = 1 - g["_olcu"].rank(pct=True)
         parcalar.append(g)
     if not parcalar:
-        return d.iloc[0:0]
+        return d.drop(columns="_olcu").iloc[0:0]
     d = pd.concat(parcalar)
     d["urun_firsat_skoru"] = (a["puan"] * d["bilesen_puan"] + a["ilgi"] * d["bilesen_ilgi"] + a["deger"] * d["bilesen_deger"]).round(3)
     return d.drop(columns="_olcu").sort_values("urun_firsat_skoru", ascending=False)
@@ -95,10 +108,12 @@ def marka_ozeti(df: pd.DataFrame) -> pd.DataFrame:
     g = df.groupby("marka").agg(
         urun=("urun_id", "count"), bolge_sayisi=("bolge", "nunique"), kategori_sayisi=("yaprak_kategori", "nunique"),
         toplam_degerlendirme=("puan_sayisi", lambda s: s.sum(min_count=1)), toplam_favori=("favori_sayisi", lambda s: s.sum(min_count=1)),
-        medyan_fiyat=("fiyat", "median"), medyan_birim_fiyat_100=("birim_fiyat_100", "median"),
+        medyan_fiyat=("fiyat", "median"),
         ort_indirim=("indirim_orani", "mean"), kampanyali_oran=("kampanyalar", lambda s: s.map(bool).mean()),
     )
-    g["agirlikli_puan"] = df.groupby("marka").apply(agirlikli_puan, include_groups=False)
+    gruplar = df.groupby("marka")
+    g["agirlikli_puan"] = gruplar.apply(agirlikli_puan, include_groups=False)
+    g["medyan_birim_fiyat_100"] = gruplar.apply(_birim_medyan, include_groups=False)
     toplam = g["toplam_degerlendirme"].sum()
     g["degerlendirme_payi"] = g["toplam_degerlendirme"] / toplam if toplam else np.nan
     return g.sort_values("toplam_degerlendirme", ascending=False, na_position="last").reset_index()
@@ -125,7 +140,7 @@ def icerik_yayginligi(df: pd.DataFrame, grup: str = "bolge") -> pd.DataFrame:
     satirlar = []
     for (g, ic), x in d.groupby([grup, "icerik"]):
         satirlar.append({grup: g, "icerik": ic, "urun": len(x), "oran": len(x) / toplam[g],
-                         "medyan_fiyat": x["fiyat"].median(), "medyan_birim_fiyat_100": x["birim_fiyat_100"].median(),
+                         "medyan_fiyat": x["fiyat"].median(), "medyan_birim_fiyat_100": _birim_medyan(x),
                          "agirlikli_puan": agirlikli_puan(x)})
     return pd.DataFrame(satirlar)
 
@@ -135,5 +150,9 @@ def fiyat_bandi(df: pd.DataFrame, grup: str = "yaprak_kategori") -> pd.Series:
     def _bant(s):
         if s.notna().sum() < 8:
             return pd.Series([None] * len(s), index=s.index, dtype=object)
-        return pd.qcut(s, 4, labels=["Ekonomik", "Orta", "Üst-orta", "Premium"], duplicates="drop").astype(object)
+        bantlar = pd.qcut(s, 4, labels=False, duplicates="drop")
+        mevcut = sorted(bantlar.dropna().unique())
+        etiketler = {1: ["Orta"], 2: ["Ekonomik", "Premium"], 3: ["Ekonomik", "Orta", "Premium"],
+                     4: ["Ekonomik", "Orta", "Üst-orta", "Premium"]}
+        return bantlar.map(dict(zip(mevcut, etiketler.get(len(mevcut), [])))).astype(object)
     return df.groupby(grup, group_keys=False)["fiyat"].apply(_bant)

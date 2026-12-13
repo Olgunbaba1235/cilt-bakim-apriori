@@ -44,14 +44,14 @@ def ai_danisman():
         if r.get("veri_yok"):
             bos_durum("Analiz edilecek veri yok", "Seçili kapsamda veri bulunmadığı için öneri üretilmedi.")
         for ic in r["icgoruler"]:
-            etiket, renk = TUR_ETIKETI.get(ic.get("tur", "pazar"), TUR_ETIKETI["pazar"])
+            etiket, _ = TUR_ETIKETI.get(ic.get("tur", "pazar"), TUR_ETIKETI["pazar"])
             with st.container(border=True):
-                st.markdown(f"<span style='color:{renk};font-size:.75rem;font-weight:700'>{etiket.upper()}</span><br>"
-                            f"<b>{ic['baslik']}</b><br>{ic['metin']}", unsafe_allow_html=True)
-                st.caption(f"Kanıt: {ic['kanit']} · Kaynak: {ic['kaynak']}")
+                st.caption(etiket)
+                st.text(f"{ic['baslik']}\n{ic['metin']}")
+                st.text(f"Kanıt {ic['kanit']} · Kaynak {ic['kaynak']}")
         if r.get("llm"):
             st.markdown("##### Danışman yorumu")
-            st.markdown(r["llm"])
+            st.text(r["llm"])
             st.caption("Dil modeli yalnız yukarıdaki kanıtlarla yanıt verir.")
         if r.get("llm_hata"):
             st.info(r["llm_hata"])

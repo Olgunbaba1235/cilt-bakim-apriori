@@ -1,12 +1,19 @@
 FROM python:3.12-slim
-ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 PIP_NO_CACHE_DIR=1
+ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1
 WORKDIR /app
 COPY requirements.txt .
-RUN pip install -r requirements.txt
-COPY . .
-RUN useradd --create-home --uid 10001 dermaai && mkdir -p /app/data/raw && chown -R dermaai /app
+RUN --mount=type=cache,target=/root/.cache/pip \
+    python -m pip install --retries 10 --timeout 60 "pip>=26.2,<27" && \
+    python -m pip install --retries 10 --resume-retries 10 --timeout 60 -r requirements.txt
+ENV PIP_NO_CACHE_DIR=1
+COPY dermaai/ dermaai/
+COPY alembic/ alembic/
+COPY alembic.ini .
+COPY .streamlit/config.toml .streamlit/config.toml
+COPY data/legacy/ data/legacy/
+RUN useradd --create-home --uid 10001 dermaai && mkdir -p /app/data/raw /kilit && chown dermaai /app/data/raw /kilit
 USER dermaai
 EXPOSE 8000 8501
 HEALTHCHECK --interval=15s --timeout=5s --retries=5 \
   CMD python -c "import urllib.request; urllib.request.urlopen('http://localhost:8000/saglik', timeout=4)" || exit 1
-CMD ["uvicorn", "dermaai.api.main:app", "--host", "0.0.0.0", "--port", "8000", "--no-access-log", "--proxy-headers"]
+CMD ["uvicorn", "dermaai.api.main:app", "--host", "0.0.0.0", "--port", "8000", "--no-access-log", "--no-proxy-headers"]

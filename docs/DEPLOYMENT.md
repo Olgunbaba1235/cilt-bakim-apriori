@@ -4,8 +4,10 @@
 
 ```bash
 cp .env.example .env
-# Zorunlu: SECRET_KEY, FERNET_KEY, POSTGRES_PASSWORD (komutlar .env.example içinde)
+# .env içinde SECRET_KEY, FERNET_KEY, POSTGRES_PASSWORD ve iki ayrı servis DSN'sini tanımlayın.
 docker compose config --quiet          # yapılandırmayı doğrula
+docker compose up -d --wait db
+# Yeni bir kurulumda aşağıdaki rol hazırlığını bu aşamada tamamlayın.
 docker compose up -d --build
 docker compose ps                       # tüm servisler "healthy" olmalı
 docker compose run --rm migrate python -m dermaai.cli import-legacy   # isteğe bağlı: DEMO veri
@@ -26,15 +28,22 @@ docker compose run --rm migrate python -m dermaai.cli import-legacy   # isteğe 
 
 ## 2. Üretim kontrol listesi
 
+- [ ] Yetkili DBA her veritabanı kümesinde `CREATE ROLE dermaai_api LOGIN` ve `CREATE ROLE dermaai_worker LOGIN` ile iki boş rol açar. psql içinde her biri için `\password` ile farklı parola belirler. Rol üyeliği ve nesne sahipliği vermeyin. Tam DSN'leri sırasıyla `DERMAAI_APP_DATABASE_URL` ve `DERMAAI_WORKER_DATABASE_URL` olarak yapılandırın. Migration servisi şema göçünden sonra `python -m dermaai.db.runtime_roles` ile izinleri tek işlemde uygular. Fazla yetki varsa dağıtım durur. [Güvenlik kabul koşulları](../SECURITY_ACCEPTANCE.md)
+- [ ] Migration öncesi güncel bir yedek alın. Boş ve dolu izole kopyada `alembic upgrade head`, `alembic check`, API sağlığı ve tenant negatif testleri çalıştırın. `0009` geriye göçü rapor ve tercih tablolarını kaldırır. Gerekirse önce rapor verisini koruyun ve şema ile birlikte önceki uygulama imajını geri yükleyin.
+- [ ] Kullanıcı ve bakım rolleriyle negatif testleri çalıştırın. `/hazir` yanıtında veritabanı, Redis ve beklenen şemayı yayın sürümüyle karşılaştırın. 429 ve 5xx oranını, uçların p95 süresini, API/worker RSS değerini ve PostgreSQL bağlantı sayısını takip edin. Yetkili erişim kanıtı ve geri yükleme ölçümü yoksa yayın açık kalır.
 - [ ] TLS sonlandırma (Caddy, Traefik ya da bulut yük dengeleyici) API, arayüz ve landing'in önüne konur. 8000/8501 portları doğrudan internete açılmaz.
 - [ ] Vekil arkasında `TRUST_PROXY_HEADERS=true` yapılır. Hız sınırı gerçek istemci IP'sine göre çalışır.
 - [ ] `SECRET_KEY`, `FERNET_KEY` ve `POSTGRES_PASSWORD` gizli yönetimde (Vault, bulut secret manager) saklanır. `FERNET_KEY` kaybedilirse kayıtlı satıcı API anahtarları çözülemez.
 - [ ] Günlük yedek (bkz. §4) ve haftalık geri yükleme provası yapılır.
 - [ ] Loglar (JSON, stdout) merkezi bir sisteme (Loki, CloudWatch…) aktarılır. Loglar maskelenir: parola, jeton, API anahtarı, e-posta ve telefon yazılmaz.
 - [ ] `TRENDYOL_PUBLIC_COLLECTION_ENABLED=false` kalır (bkz. §5).
-- [ ] Hız sınırı süreç içidir. API birden fazla kopya çalıştırılacaksa `dermaai/api/ratelimit.py` paylaşılan bir depoya (Redis) taşınmalıdır.
+- [ ] Üretim API'si etkin hız sınırı ve `REDIS_URL` gerektirir. Ortak sayaca erişim kesilirse korunan istekler 503 döner. Redis bellek sınırı ve yazma hataları için alarm kurun. `/hazir` süreli bir Redis anahtarı yazmayı ve Alembic sürümünü kontrol eder. AOF saniyede bir diske eşitlenir. Ani güç kaybında son yazılar kaybedilebilir.
+- [ ] Ters vekil kullanıyorsanız `TRUSTED_PROXY_HOSTS` değerine yalnız o vekili yazın.
+- [ ] Portlar varsayılan olarak 127.0.0.1'e bağlıdır; dışarıya TLS sonlandıran vekil üzerinden açın.
 
 ## 3. Yönetici komutları
+
+Haftalık raporlar kuruluş sahibinin onayıyla uygulama içinde yayınlanır. `python -m dermaai.cli weekly-reports` yalnız rapor işini çalıştırır. Mevcut günlük işte bu adımı planlamak için `DERMAAI_WEEKLY_REPORTS_ENABLED=true` kullanılır. API rolüne raporu okuma, iş rolüne üretme yetkisi verilir. İş rolü kuruluşları tararken her tenant bağlamını ayrı işlemde bağlar. Harici e-posta ve gerçek ödeme sağlayıcısı kapalı kalır.
 
 ```bash
 docker compose run --rm api python -m dermaai.cli payment-requests            # bekleyen plan talepleri
@@ -44,6 +53,8 @@ docker compose run --rm api python -m dermaai.cli create-account --organizasyon 
 ```
 
 ## 4. Yedekleme ve geri yükleme
+
+Felaket kurtarma provasını uygulama ağına bağlı olmayan yeni PostgreSQL veritabanında yapın. Yedek bütünlüğünü, tarama ve kayıt sayılarını, yabancı anahtarları, tenant kapsamı ve örnek rapor indirmeyi doğrulayın. Şifreleme anahtarlarını veritabanı yedeğinden ayrı koruyun. Kurtarma süresi ve veri kaybı hedeflerini iş sahibiyle kayda alın. Üretime yönlendirme ancak bu kontrollerden sonra yapılır.
 
 ```bash
 ./scripts/yedekle.sh backups                       # pg_dump -Fc + okunabilirlik kontrolü + SHA-256; 14 gün saklama

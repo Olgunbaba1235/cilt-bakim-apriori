@@ -6,6 +6,36 @@ on:
   pull_request:
 
 jobs:
+  security:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Python dependency audit
+        run: |
+          python -m pip install 'pip>=26.2,<27' 'pip-audit==2.10.1'
+          python -m pip_audit -r requirements.txt --progress-spinner off
+      - name: Node dependency audit
+        if: always()
+        run: npm --prefix frontend audit --audit-level=high
+      - name: Redacted Git history scan
+        if: always()
+        run: >-
+          docker run --rm --network none --read-only
+          --user "$(id -u):$(id -g)"
+          --mount "type=bind,source=$PWD,target=/repo,readonly"
+          ghcr.io/gitleaks/gitleaks:v8.30.1 git /repo --redact=100 --no-banner
+          --gitleaks-ignore-path=/repo/.gitleaksignore
+
   python:
     name: Birim · Entegrasyon · Güvenlik · PostgreSQL
     runs-on: ubuntu-latest
@@ -19,10 +49,17 @@ jobs:
         ports: ["5432:5432"]
         options: >-
           --health-cmd "pg_isready -U dermaai" --health-interval 5s --health-timeout 5s --health-retries 10
+      redis:
+        image: redis:7.4
+        ports: ["6379:6379"]
+        options: >-
+          --health-cmd "redis-cli ping" --health-interval 5s --health-timeout 5s --health-retries 10
     env:
-      SECRET_KEY: ci-icin-gecici-anahtar-0123456789abcdef0123456789
+      TEST_REDIS_URL: redis://localhost:6379/15
     steps:
       - uses: actions/checkout@v4
+      - name: Ephemeral test signing key
+        run: echo "SECRET_KEY=$(openssl rand -hex 32)" >> "$GITHUB_ENV"
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
@@ -35,6 +72,12 @@ jobs:
         run: python -m pytest -m entegrasyon --junitxml=junit-entegrasyon.xml
       - name: Güvenlik testleri (izolasyon, abonelik, webhook, hız sınırı, log maskeleme, LLM kota)
         run: python -m pytest -m guvenlik --junitxml=junit-guvenlik.xml
+      - name: Aynı testler gerçek PostgreSQL üzerinde
+        env:
+          TEST_DATABASE_URL: postgresql+psycopg://dermaai:dermaai@localhost:5432/dermaai_test
+        run: |
+          PGPASSWORD=dermaai psql -h localhost -U dermaai -d dermaai -c "create database dermaai_test"
+          python -m pytest -q
       - name: Sahte dış servis kullanan testlerin listesi (bilgi)
         run: python -m pytest -m sahte_dis_servis --collect-only -q | tail -n 3
       - name: Alembic göçü + model uyumu (PostgreSQL)
@@ -51,6 +94,18 @@ jobs:
         run: |
           python -m dermaai.cli import-legacy
           python -m pytest -m postgres -v
+      - name: Restricted PostgreSQL role and privacy regression
+        env:
+          PGPASSWORD: dermaai
+          PGUSER: dermaai
+          PGHOST: localhost
+          DATABASE_URL: postgresql+psycopg://dermaai:dermaai@localhost:5432/dermaai_final_security_test
+        run: |
+          createdb dermaai_final_security_test
+          alembic upgrade head
+          psql -d dermaai_final_security_test -v ON_ERROR_STOP=1 -c 'CREATE ROLE dermaai_final_test_app LOGIN NOINHERIT NOSUPERUSER NOCREATEDB NOCREATEROLE NOBYPASSRLS'
+          psql -d dermaai_final_security_test -v app_role=dermaai_final_test_app -f scripts/security_app_grants.sql
+          DERMAAI_FINAL_PG="$DATABASE_URL" python -m pytest -q tests/test_security_postgres_final.py
       - name: Test özeti
         if: always()
         run: |
@@ -75,7 +130,20 @@ jobs:
           sed -i "s|^FERNET_KEY=.*|FERNET_KEY=$(python3 -c 'import base64,os;print(base64.urlsafe_b64encode(os.urandom(32)).decode())')|" .env
           sed -i "s|^POSTGRES_PASSWORD=.*|POSTGRES_PASSWORD=$(openssl rand -hex 16)|" .env
       - name: Yapılandırmayı doğrula
-        run: docker compose config --quiet
+        run: |
+          for pair in "dermaai_api DERMAAI_APP_DATABASE_URL" "dermaai_worker DERMAAI_WORKER_DATABASE_URL"; do
+            read -r role setting <<< "$pair"
+            password=$(openssl rand -hex 32)
+            echo "::add-mask::$password"
+            sed -i "s|^${setting}=.*|${setting}=postgresql+psycopg://${role}:${password}@db:5432/dermaai|" .env
+            echo "${role}_password=$password" >> "$GITHUB_ENV"
+          done
+          docker compose config --quiet
+      - name: İzole CI veritabanı servis rollerini oluştur
+        run: |
+          docker compose up -d --wait db
+          printf "CREATE ROLE dermaai_api LOGIN PASSWORD '%s';\nCREATE ROLE dermaai_worker LOGIN PASSWORD '%s';\n" "$dermaai_api_password" "$dermaai_worker_password" |
+            docker compose exec -T db psql -v ON_ERROR_STOP=1 -U dermaai -d dermaai
       - name: Yığını başlat
         run: docker compose up -d --build
       - name: Servis durumları

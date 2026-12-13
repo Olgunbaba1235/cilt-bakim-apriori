@@ -2,6 +2,8 @@
 from __future__ import annotations
 
 import datetime as dt
+import secrets
+from functools import lru_cache
 
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
@@ -43,10 +45,29 @@ def kayit(s: Session, organizasyon_adi: str, eposta: str, sifre: str, ad_soyad: 
     return k
 
 
-def giris(s: Session, eposta: str, sifre: str) -> tuple[Kullanici, str]:
+@lru_cache
+def _sahte_ozet() -> str:
+    return sifre_ozeti(secrets.token_urlsafe(24))
+
+
+def yazma_yetkisi(k: Kullanici) -> None:
+    if k.rol == "izleyici":
+        raise YetkiHatasi("İzleyici rolü yalnız görüntüleyebilir.")
+
+
+def kimlik_dogrula(s: Session, eposta: str, sifre: str) -> Kullanici:
     k = s.scalar(select(Kullanici).where(Kullanici.eposta == _eposta(eposta)))
-    if k is None or not k.aktif or not sifre_dogrula(sifre, k.sifre_ozeti):
+    gecerli = sifre_dogrula(sifre, k.sifre_ozeti if k else _sahte_ozet())  # kullanıcı yoksa da aynı süre
+    if k is None or not k.aktif or not gecerli:
         raise YetkiHatasi("E-posta ya da parola hatalı.")
+    return k
+
+
+def giris(s: Session, eposta: str, sifre: str, kod: str | None = None) -> tuple[Kullanici, str]:
+    from .sessions import mfa_dogrula
+
+    k = kimlik_dogrula(s, eposta, sifre)
+    mfa_dogrula(s, k, kod)
     return k, token_uret(k.id, k.organizasyon_id, k.rol)
 
 
@@ -56,7 +77,7 @@ def kullanici_ekle(s: Session, yonetici: Kullanici, eposta: str, sifre: str, rol
         raise YetkiHatasi("Kullanıcı eklemek için yönetici yetkisi gerekir.")
     if rol not in ROLLER or rol == "sahip":
         raise ValueError("Geçersiz rol.")
-    org = s.get(Organizasyon, yonetici.organizasyon_id)
+    org = s.scalar(select(Organizasyon).where(Organizasyon.id == yonetici.organizasyon_id).with_for_update())
     sayi = s.scalar(select(func.count()).select_from(Kullanici).where(Kullanici.organizasyon_id == org.id, Kullanici.aktif.is_(True)))
     plans.limit_kontrol(org, "kullanici", sayi)
     eposta = _eposta(eposta)
@@ -75,11 +96,16 @@ def kullanicilar(s: Session, organizasyon_id: int) -> list[Kullanici]:
 def kullanici_durumu(s: Session, yonetici: Kullanici, kullanici_id: int, aktif: bool) -> None:
     if yonetici.rol not in YONETIM_ROLLERI:
         raise YetkiHatasi("Yönetici yetkisi gerekir.")
+    org = s.scalar(select(Organizasyon).where(Organizasyon.id == yonetici.organizasyon_id).with_for_update())
     k = s.get(Kullanici, kullanici_id)
     if k is None or k.organizasyon_id != yonetici.organizasyon_id:
         raise YetkiHatasi("Kullanıcı bulunamadı.")
     if k.rol == "sahip":
         raise YetkiHatasi("Hesap sahibi pasifleştirilemez.")
+    if aktif and not k.aktif:  # yeniden etkinleştirme de plan limitine tabidir
+        sayi = s.scalar(select(func.count()).select_from(Kullanici).where(Kullanici.organizasyon_id == org.id,
+                                                                          Kullanici.aktif.is_(True)))
+        plans.limit_kontrol(org, "kullanici", sayi)
     k.aktif = aktif
 
 

@@ -27,3 +27,10 @@ python -m pytest -m sahte_dis_servis   # dış servisi (Trendyol/LLM/satıcı AP
 ```
 
 Gerekli paket kurulu değilse entegrasyon ve güvenlik testleri **atlanır** ("skipped" olarak raporlanır, başarılı sayılmaz). PostgreSQL, Docker Compose uçtan uca ve yedekleme/geri yükleme testleri CI'da çalışır (`.github/workflows/testler.yml`).
+
+Testleri gerçek PostgreSQL ve Redis ile koşmak (veritabanı adı `_test` ile bitmeli, tüm tabloları silinir):
+
+```bash
+TEST_DATABASE_URL=postgresql+psycopg://kullanici:parola@127.0.0.1:5432/dermaai_test \
+TEST_REDIS_URL=redis://127.0.0.1:6379/15 python -m pytest
+```

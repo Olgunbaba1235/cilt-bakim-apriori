@@ -1,0 +1,29 @@
+{
+  "manifest_version": 1,
+  "batch_id": "7c3fa5766560473d991a529920ee3017",
+  "schema_version": 1,
+  "source": "synthetic",
+  "data_mode": "fixture",
+  "created_at": "2026-12-12T22:46:07.404244+00:00",
+  "product_count": 1,
+  "variant_count": 1,
+  "error_count": 0,
+  "usage_scope": "synthetic-test-only",
+  "files": {
+    "products.json": {
+      "sha256": "89e07bf22e9aa18b47a5325590b4d2f77038175e529c5a18bc5262106907cf19",
+      "bytes": 1279
+    },
+    "products.csv": {
+      "sha256": "61f6d34f21a3d6d627d61c62636948861363dbd8bf2e8327aa155158b716d700",
+      "bytes": 853
+    },
+    "products.parquet": {
+      "sha256": "bb6e29a51f03d7346447936aa462b3e09c0311c916ba9d898aad320c55b12af6",
+      "bytes": 9781
+    }
+  },
+  "job_status": "completed",
+  "coverage": "delta",
+  "permission_reference": null
+}

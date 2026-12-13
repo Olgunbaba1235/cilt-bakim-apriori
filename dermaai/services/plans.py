@@ -70,7 +70,8 @@ def _tz(d: dt.datetime | None) -> dt.datetime | None:
 def etkin_plan_kodu(org) -> str | None:
     """Organizasyonun şu anki yetki planı. None = erişim yok (deneme bitti, ödeme yok)."""
     bitis = _tz(org.abonelik_bitis)
-    if org.abonelik_durumu == "aktif" and (bitis is None or bitis > _simdi()):
+    if (org.abonelik_durumu == "aktif" and (bitis is None or bitis > _simdi())
+            or org.abonelik_durumu == "sonlanacak" and bitis is not None and bitis > _simdi()):
         return org.plan_kodu
     if org.abonelik_durumu == "deneme" and bitis is not None and bitis > _simdi():
         return "baslangic"

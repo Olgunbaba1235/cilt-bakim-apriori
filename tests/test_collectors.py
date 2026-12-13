@@ -129,4 +129,6 @@ def test_satici_kimligi_gizli_bilgiyi_gostermez():
 def test_paket_satirlari_eksik_alanlari_none_birakir():
     satirlar = list(paket_satirlari({"orderNumber": 1, "id": 9, "orderDate": 1733300000000,
                                      "lines": [{"barcode": "B1", "quantity": 2, "price": 100.0}]}))
-    assert satirlar[0]["adet"] == 2 and satirlar[0]["satir_tutari"] is None and satirlar[0]["siparis_tarihi"] is not None
+    assert satirlar[0]["adet"] == 2 and satirlar[0]["satir_tutari"] == 200.0 and satirlar[0]["siparis_tarihi"] is not None
+    (eksik,) = paket_satirlari({"orderNumber": 1, "id": 9, "lines": [{"barcode": "B2", "quantity": 2}]})
+    assert eksik["satir_tutari"] is None and eksik["birim_fiyat"] is None

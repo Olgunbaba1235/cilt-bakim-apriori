@@ -58,6 +58,16 @@ def urun_fiyat_takibi():
             c[2].metric("Fiyatı artan", int((d["fiyat_degisim_yuzde"] > 0).sum()))
             tablo(d[d["fiyat_degisim_yuzde"] != 0], ["ad", "marka", "yaprak_kategori", "onceki_fiyat", "fiyat", "fiyat_degisim_yuzde",
                                                      "kampanya_degisti"], 420)
+        st.markdown("##### Fiyat endeksi")
+        etiket = {"bolge": "Bakım bölgesi", "marka": "Marka", "yaprak_kategori": "Alt kategori"}
+        grup = st.selectbox("Kırılım", list(etiket), format_func=etiket.get)
+        e = hata_goster(i.fiyat_endeksi, f, grup)
+        if not e["yeterli"]:
+            st.info(f"Fiyat endeksi için en az {e['gerekli_tarama']} geçerli tarama gerekir (şu an {e['mevcut_tarama']}).")
+        else:
+            st.caption("Her iki taramada da bulunan ürünlerin medyan fiyat oranı zincirlenir. Yeterli eşleşmesi olmayan "
+                       "gruplar eğilim tablosunda gösterilmez.")
+            tablo(e["egilim"], [grup, "son_endeks", "gunluk_degisim_puan"], bos="Eğilim için yeterli eşleşen ürün yok.")
     with t3:
         o = hata_goster(i.alarm_olaylari)
         a = hata_goster(i.alarmlar)

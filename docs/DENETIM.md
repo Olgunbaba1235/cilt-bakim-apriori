@@ -74,3 +74,28 @@ Denetim tarihi: 4 Aralık 2026. Bulgular önem sırasına göre listelenmiştir.
 | R10 | 🟡 | Ürün adından içerik çıkarımı ve birim fiyat ayrıştırması sezgisel. Karma setlerde birim fiyat hesaplanmıyor. | Satıcı API'sinden barkod ve ölçü alanlarıyla doğrulama. |
 | R11 | 🟡 | `requirements.txt` aralık sürümlerle tanımlı; kilit dosyası yok. Bağımlılık açığı taraması yapılmıyor. | `pip-tools`/`uv lock`, Dependabot, `pip-audit`. |
 | R12 | 🔵 | Fiyatlar varsayım (bkz. [FIYATLANDIRMA.md](FIYATLANDIRMA.md)). | Müşteri görüşmeleriyle doğrulayın. |
+
+---
+
+# Tur 3: Doğrulama denetimi (5 Aralık 2026, `dermaai-production`)
+
+Önceki turlardaki iddialar kod ve testlerle yeniden kontrol edildi. Karantina, ödeme onaylı plan, sağlık uçları, LLM kotası ve
+organizasyon izolasyonu uygulanmış. Aşağıdakiler eksik ya da hatalıydı.
+
+| Önem | Bulgu | Durum |
+|---|---|---|
+| 🔴 | **Satıcı senkronu gerçek siparişte çökerdi:** istemci `indirim` alanı üretiyor, modelde kolon yoktu (sahte istemcili test bunu gizliyordu). | ✅ Kolon (göç 0003). |
+| 🔴 | **Satıcı API istemcisi resmi dokümana uymuyordu:** akış servisine `startDate/endDate` ve 90 günlük tek pencere gönderiliyordu; ürün yolu eskiydi; birim brüt tutar satır cirosu sayılıyordu. | ✅ `lastModified*`, 14 günlük pencereler, onaylı ürün servisi, ciro = net birim fiyat × adet, 429/5xx beklemesi. ⚠️ Gerçek hesapla denenmedi. |
+| 🔴 | **Hız sınırı aşılabiliyordu:** API portu açıkken `X-Forwarded-For` herkesten kabul ediliyordu. | ✅ Yalnız `TRUSTED_PROXY_HOSTS`. Arayüz tarayıcı IP'sini iletir. |
+| 🔴 | **`.dockerignore` yoktu:** `.env`, `.git` ve yerel veritabanı imaja kopyalanabiliyordu. | ✅ |
+| 🟠 | Starter bölge sınırı fiyat takibi ve zaman serisinde uygulanmıyordu. | ✅ |
+| 🟠 | `/satis/ozet`, satış içgörüleri ve günlük satıcı senkronu planı kontrol etmiyordu. | ✅ |
+| 🟠 | Her yeni kayıt (sahip) ortak veri setini değiştiren kamu taramasını tetikleyebiliyordu. | ✅ Yalnız `PLATFORM_ADMIN_EMAILS`. |
+| 🟠 | Pasif kullanıcı yeniden açılarak kullanıcı limiti aşılıyordu; izleyici rolü yazabiliyordu. | ✅ |
+| 🟠 | Satıcı ID doğrulanmadan API adres yoluna yazılıyordu. | ✅ Yalnız rakam. |
+| 🟡 | Fiyat filtresi geçmişe satır satır uygulanıyor, sınırı geçen ürün karşılaştırmadan düşüyordu. Ölçülemeyen endeks adımı "değişim yok" gibi görünüyordu. | ✅ |
+| 🟡 | Boş filtre sonucu "gerçek veri yok" diyordu; demo veri iki kez aktarılabiliyordu; bozuk webhook 500 üretiyordu; girişte kullanıcı varlığı süreden anlaşılabiliyordu. | ✅ |
+| 🟡 | R5 (süreç içi hız sınırı). | ✅ Redis. |
+
+R1 (gerçek veri yok), R2 (ödeme sağlayıcısı), R3 (KVKK), R4 (git geçmişi), R6–R12 açıktır. Ek açık noktalar:
+kullanıcı sayısı limiti plan düşürülünce mevcut kullanıcılara geriye dönük uygulanmıyor; JWT tarayıcı oturumu dışında iptal edilemiyor.

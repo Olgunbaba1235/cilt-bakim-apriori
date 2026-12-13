@@ -33,17 +33,28 @@ def sifre_dogrula(sifre: str, kayitli: str) -> bool:
         return False
 
 
-def token_uret(kullanici_id: int, organizasyon_id: int, rol: str, dakika: int | None = None) -> str:
+def token_uret(kullanici_id: int, organizasyon_id: int, rol: str, dakika: int | None = None,
+               oturum_id: str | None = None) -> str:
     cfg = ayarlar()
     simdi = dt.datetime.now(dt.timezone.utc)
-    yuk = {"sub": str(kullanici_id), "org": organizasyon_id, "rol": rol, "iat": simdi,
+    yuk = {"sub": str(kullanici_id), "org": organizasyon_id, "rol": rol, "iat": simdi, "kind": "access",
            "exp": simdi + dt.timedelta(minutes=dakika or cfg.token_suresi_dk)}
+    if oturum_id is not None:
+        yuk["sid"] = oturum_id
     return jwt.encode(yuk, cfg.jwt_anahtari(), algorithm="HS256")
 
 
 def token_coz(token: str) -> dict:
     """Geçersiz ya da süresi dolmuş jetonda jwt.PyJWTError fırlatır."""
-    return jwt.decode(token, ayarlar().jwt_anahtari(), algorithms=["HS256"])
+    yuk = jwt.decode(token, ayarlar().jwt_anahtari(), algorithms=["HS256"],
+                     options={"require": ["exp", "iat", "sub", "org", "kind"]})
+    if yuk["kind"] != "access":
+        raise jwt.InvalidTokenError("Geçersiz erişim türü")
+    return yuk
+
+
+def amac_anahtari(amac: bytes) -> bytes:
+    return hmac.digest(ayarlar().jwt_anahtari().encode(), b"dermaai:" + amac, "sha256")
 
 
 def _fernet():

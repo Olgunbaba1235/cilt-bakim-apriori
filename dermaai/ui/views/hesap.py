@@ -98,7 +98,15 @@ def _kullanicilar(i, ben):
 
 def _veri_kaynaklari(i, ben):
     yonetici = ben["rol"] in ("sahip", "yonetici")
+    kaynaklar = hata_goster(i.saglayicilar)
+    st.dataframe(pd.DataFrame([{"Kaynak": k["ad"], "Tür": "Demo" if k["veri_turu"] == "demo" else "Gerçek",
+                                "Durum": "✅ Hazır" if k["hazir"] else "⚠️ Hazır değil",
+                                "Eksik": " ".join(k["eksikler"]) or "—"} for k in kaynaklar]),
+                 hide_index=True, width="stretch")
+    satici = next(k for k in kaynaklar if k["kod"] == "trendyol_seller_api")
     st.markdown("**Trendyol satıcı API'si** · Gerçek satış verisi için (Professional+)")
+    if not satici["hazir"]:
+        st.warning(" ".join(satici["eksikler"]))
     if yonetici:
         with st.form("satici"):
             c1, c2, c3 = st.columns(3)
@@ -112,6 +120,13 @@ def _veri_kaynaklari(i, ben):
         if kaydet and sid and anahtar and sir:
             hata_goster(i.satici_baglanti, sid, anahtar, sir)
             st.toast("Bağlantı kaydedildi.")
+        b3, b4 = st.columns(2)
+        if b3.button("Bağlantıyı test et", width="stretch"):
+            t = hata_goster(i.satici_test)
+            (st.success if t["basarili"] else st.error)(t["mesaj"])
+        if b4.button("Kayıtlı API anahtarını sil", width="stretch"):
+            hata_goster(i.satici_sil)
+            st.rerun()
         if senkron:
             r = hata_goster(i.satici_senkron, 30)
             st.info(f"Senkron #{r['tarama_id']}: {DURUM.get(r['durum'], r['durum'])} · {r['satir']} satır")

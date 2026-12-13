@@ -1,0 +1,587 @@
+[
+  {
+    "schema_version": 1,
+    "source": "synthetic",
+    "platform": "trendyol",
+    "platform_urun_id": "98000",
+    "varyant_id": "F0",
+    "url": "https://www.trendyol.com/ornek/serum-p-98000",
+    "zaman": "2026-12-12T22:46:06.042009+00:00",
+    "ad": "Sentetik serum",
+    "marka": "Fixture",
+    "kategori_yolu": [
+      "serum"
+    ],
+    "fiyat": 129.9,
+    "onceki_fiyat": 149.9,
+    "indirimli_fiyat": 129.9,
+    "para_birimi": "TRY",
+    "stok_durumu": "stokta",
+    "barkod": "4006381333931",
+    "miktar_metni": "30 ml",
+    "ozellikler": {
+      "Miktar": "30 ml",
+      "INCI": "Aqua"
+    },
+    "inci": "Aqua",
+    "puan": 4.5,
+    "yorum_sayisi": 2,
+    "degerlendirme_sayisi": null,
+    "favori_sayisi": null,
+    "satici_adi": "Örnek mağaza",
+    "satici_teklifleri": [
+      {
+        "satici": "Örnek mağaza",
+        "fiyat": 129.9,
+        "para_birimi": "TRY",
+        "stok_durumu": "stokta"
+      }
+    ],
+    "yorumlar": [
+      {
+        "puan": 5.0
+      }
+    ],
+    "gorsel_url": "https://example.invalid/fixture.jpg",
+    "kaynak_ozet": "def841e539b00bfd88d98f1343b38837fc42688dafed62808654c99e5824ea8c",
+    "marka_norm": "fixture",
+    "kategori_norm": "serum",
+    "uyarilar": []
+  },
+  {
+    "schema_version": 1,
+    "source": "synthetic",
+    "platform": "trendyol",
+    "platform_urun_id": "98001",
+    "varyant_id": "F1",
+    "url": "https://www.trendyol.com/ornek/gunes-kremi-p-98001",
+    "zaman": "2026-12-12T22:46:06.066118+00:00",
+    "ad": "Sentetik gunes-kremi",
+    "marka": "Fixture",
+    "kategori_yolu": [
+      "gunes-kremi"
+    ],
+    "fiyat": null,
+    "onceki_fiyat": null,
+    "indirimli_fiyat": null,
+    "para_birimi": null,
+    "stok_durumu": null,
+    "barkod": null,
+    "miktar_metni": null,
+    "ozellikler": {},
+    "inci": null,
+    "puan": null,
+    "yorum_sayisi": null,
+    "degerlendirme_sayisi": null,
+    "favori_sayisi": null,
+    "satici_adi": null,
+    "satici_teklifleri": [
+      {
+        "satici": "Örnek mağaza",
+        "fiyat": 129.9,
+        "para_birimi": "TRY",
+        "stok_durumu": "stokta"
+      },
+      {
+        "satici": "Örnek B",
+        "fiyat": 155.0,
+        "para_birimi": "TRY",
+        "stok_durumu": "stokta"
+      }
+    ],
+    "yorumlar": [],
+    "gorsel_url": null,
+    "kaynak_ozet": "ccd64e26b62edc935afeabb4fdbca04c733a48fdfb7780af1fa0afa324d121c4",
+    "marka_norm": "fixture",
+    "kategori_norm": "gunes-kremi",
+    "uyarilar": [
+      "Eksik: fiyat",
+      "Eksik: para_birimi",
+      "Eksik: barkod"
+    ]
+  },
+  {
+    "schema_version": 1,
+    "source": "synthetic",
+    "platform": "trendyol",
+    "platform_urun_id": "98002",
+    "varyant_id": "F2",
+    "url": "https://www.trendyol.com/ornek/nemlendirici-p-98002",
+    "zaman": "2026-12-12T22:46:06.072719+00:00",
+    "ad": "Sentetik nemlendirici",
+    "marka": "Fixture",
+    "kategori_yolu": [
+      "nemlendirici"
+    ],
+    "fiyat": 129.9,
+    "onceki_fiyat": null,
+    "indirimli_fiyat": null,
+    "para_birimi": "TRY",
+    "stok_durumu": "stokta",
+    "barkod": null,
+    "miktar_metni": null,
+    "ozellikler": {},
+    "inci": null,
+    "puan": null,
+    "yorum_sayisi": null,
+    "degerlendirme_sayisi": null,
+    "favori_sayisi": null,
+    "satici_adi": "Örnek mağaza",
+    "satici_teklifleri": [
+      {
+        "satici": "Örnek mağaza",
+        "fiyat": 129.9,
+        "para_birimi": "TRY",
+        "stok_durumu": "stokta"
+      }
+    ],
+    "yorumlar": [],
+    "gorsel_url": null,
+    "kaynak_ozet": "0ffa3603d59641bafba326f96f7baa78912b550251db5ab7e97564deb451ca3a",
+    "marka_norm": "fixture",
+    "kategori_norm": "nemlendirici",
+    "uyarilar": [
+      "Eksik: barkod"
+    ]
+  },
+  {
+    "schema_version": 1,
+    "source": "synthetic",
+    "platform": "trendyol",
+    "platform_urun_id": "98002",
+    "varyant_id": "F2-L",
+    "url": "https://www.trendyol.com/ornek/nemlendirici-p-98002",
+    "zaman": "2026-12-12T22:46:06.072719+00:00",
+    "ad": "Sentetik nemlendirici",
+    "marka": "Fixture",
+    "kategori_yolu": [
+      "nemlendirici"
+    ],
+    "fiyat": 129.9,
+    "onceki_fiyat": null,
+    "indirimli_fiyat": null,
+    "para_birimi": "TRY",
+    "stok_durumu": "stokta",
+    "barkod": null,
+    "miktar_metni": "60 ml",
+    "ozellikler": {},
+    "inci": null,
+    "puan": null,
+    "yorum_sayisi": null,
+    "degerlendirme_sayisi": null,
+    "favori_sayisi": null,
+    "satici_adi": "Örnek mağaza",
+    "satici_teklifleri": [
+      {
+        "satici": "Örnek mağaza",
+        "fiyat": 129.9,
+        "para_birimi": "TRY",
+        "stok_durumu": "stokta"
+      }
+    ],
+    "yorumlar": [],
+    "gorsel_url": null,
+    "kaynak_ozet": "0ffa3603d59641bafba326f96f7baa78912b550251db5ab7e97564deb451ca3a",
+    "marka_norm": "fixture",
+    "kategori_norm": "nemlendirici",
+    "uyarilar": [
+      "Eksik: barkod"
+    ]
+  },
+  {
+    "schema_version": 1,
+    "source": "synthetic",
+    "platform": "trendyol",
+    "platform_urun_id": "98003",
+    "varyant_id": "F3",
+    "url": "https://www.trendyol.com/ornek/yuz-temizleyici-p-98003",
+    "zaman": "2026-12-12T22:46:06.079432+00:00",
+    "ad": "Sentetik yuz-temizleyici",
+    "marka": "Fixture",
+    "kategori_yolu": [
+      "yuz-temizleyici"
+    ],
+    "fiyat": 129.9,
+    "onceki_fiyat": null,
+    "indirimli_fiyat": null,
+    "para_birimi": "TRY",
+    "stok_durumu": "stokta",
+    "barkod": null,
+    "miktar_metni": null,
+    "ozellikler": {},
+    "inci": null,
+    "puan": null,
+    "yorum_sayisi": null,
+    "degerlendirme_sayisi": null,
+    "favori_sayisi": null,
+    "satici_adi": "Örnek mağaza",
+    "satici_teklifleri": [
+      {
+        "satici": "Örnek mağaza",
+        "fiyat": 129.9,
+        "para_birimi": "TRY",
+        "stok_durumu": "stokta"
+      }
+    ],
+    "yorumlar": [],
+    "gorsel_url": null,
+    "kaynak_ozet": "80abbfca6ee04a0d00c20665f63ba15f4574c431991aa1be732255fcc1912a27",
+    "marka_norm": "fixture",
+    "kategori_norm": "yuz-temizleyici",
+    "uyarilar": [
+      "Eksik: barkod"
+    ]
+  },
+  {
+    "schema_version": 1,
+    "source": "synthetic",
+    "platform": "trendyol",
+    "platform_urun_id": "98004",
+    "varyant_id": "F4",
+    "url": "https://www.trendyol.com/ornek/tonik-p-98004",
+    "zaman": "2026-12-12T22:46:06.088266+00:00",
+    "ad": "Sentetik tonik",
+    "marka": "Fixture",
+    "kategori_yolu": [
+      "tonik"
+    ],
+    "fiyat": 129.9,
+    "onceki_fiyat": null,
+    "indirimli_fiyat": null,
+    "para_birimi": "TRY",
+    "stok_durumu": "stokta",
+    "barkod": null,
+    "miktar_metni": null,
+    "ozellikler": {},
+    "inci": null,
+    "puan": null,
+    "yorum_sayisi": null,
+    "degerlendirme_sayisi": null,
+    "favori_sayisi": null,
+    "satici_adi": "Örnek mağaza",
+    "satici_teklifleri": [
+      {
+        "satici": "Örnek mağaza",
+        "fiyat": 129.9,
+        "para_birimi": "TRY",
+        "stok_durumu": "stokta"
+      }
+    ],
+    "yorumlar": [],
+    "gorsel_url": null,
+    "kaynak_ozet": "fa454cd30160741a6d6c55fac05d3dc65b2495aae7be379706848930dd4b4b9e",
+    "marka_norm": "fixture",
+    "kategori_norm": "tonik",
+    "uyarilar": [
+      "Eksik: barkod"
+    ]
+  },
+  {
+    "schema_version": 1,
+    "source": "synthetic",
+    "platform": "trendyol",
+    "platform_urun_id": "98005",
+    "varyant_id": "F5",
+    "url": "https://www.trendyol.com/ornek/maske-p-98005",
+    "zaman": "2026-12-12T22:46:06.095279+00:00",
+    "ad": "Sentetik maske",
+    "marka": "Fixture",
+    "kategori_yolu": [
+      "maske"
+    ],
+    "fiyat": 129.9,
+    "onceki_fiyat": null,
+    "indirimli_fiyat": null,
+    "para_birimi": "TRY",
+    "stok_durumu": "stokta",
+    "barkod": null,
+    "miktar_metni": null,
+    "ozellikler": {},
+    "inci": null,
+    "puan": null,
+    "yorum_sayisi": null,
+    "degerlendirme_sayisi": null,
+    "favori_sayisi": null,
+    "satici_adi": "Örnek mağaza",
+    "satici_teklifleri": [
+      {
+        "satici": "Örnek mağaza",
+        "fiyat": 129.9,
+        "para_birimi": "TRY",
+        "stok_durumu": "stokta"
+      }
+    ],
+    "yorumlar": [],
+    "gorsel_url": null,
+    "kaynak_ozet": "50ccdc281fa8cd212b9290b21aee8f0ae51f37a6cb8d4d74ed6225da9431a0e0",
+    "marka_norm": "fixture",
+    "kategori_norm": "maske",
+    "uyarilar": [
+      "Eksik: barkod"
+    ]
+  },
+  {
+    "schema_version": 1,
+    "source": "synthetic",
+    "platform": "trendyol",
+    "platform_urun_id": "98006",
+    "varyant_id": "F6",
+    "url": "https://www.trendyol.com/ornek/peeling-p-98006",
+    "zaman": "2026-12-12T22:46:06.119762+00:00",
+    "ad": "Sentetik peeling",
+    "marka": "Fixture",
+    "kategori_yolu": [
+      "peeling"
+    ],
+    "fiyat": 129.9,
+    "onceki_fiyat": null,
+    "indirimli_fiyat": null,
+    "para_birimi": "TRY",
+    "stok_durumu": "stokta",
+    "barkod": null,
+    "miktar_metni": null,
+    "ozellikler": {},
+    "inci": null,
+    "puan": null,
+    "yorum_sayisi": null,
+    "degerlendirme_sayisi": null,
+    "favori_sayisi": null,
+    "satici_adi": "Örnek mağaza",
+    "satici_teklifleri": [
+      {
+        "satici": "Örnek mağaza",
+        "fiyat": 129.9,
+        "para_birimi": "TRY",
+        "stok_durumu": "stokta"
+      }
+    ],
+    "yorumlar": [],
+    "gorsel_url": null,
+    "kaynak_ozet": "b7d45032a6b6d4605e0f28e86c1d438015c0b7a8535cda453085866da269982a",
+    "marka_norm": "fixture",
+    "kategori_norm": "peeling",
+    "uyarilar": [
+      "Eksik: barkod"
+    ]
+  },
+  {
+    "schema_version": 1,
+    "source": "synthetic",
+    "platform": "trendyol",
+    "platform_urun_id": "98007",
+    "varyant_id": "F7",
+    "url": "https://www.trendyol.com/ornek/sac-bakimi-p-98007",
+    "zaman": "2026-12-12T22:46:06.127442+00:00",
+    "ad": "Sentetik sac-bakimi",
+    "marka": "Fixture",
+    "kategori_yolu": [
+      "sac-bakimi"
+    ],
+    "fiyat": 129.9,
+    "onceki_fiyat": null,
+    "indirimli_fiyat": null,
+    "para_birimi": "TRY",
+    "stok_durumu": "stokta",
+    "barkod": null,
+    "miktar_metni": null,
+    "ozellikler": {},
+    "inci": null,
+    "puan": null,
+    "yorum_sayisi": null,
+    "degerlendirme_sayisi": null,
+    "favori_sayisi": null,
+    "satici_adi": "Örnek mağaza",
+    "satici_teklifleri": [
+      {
+        "satici": "Örnek mağaza",
+        "fiyat": 129.9,
+        "para_birimi": "TRY",
+        "stok_durumu": "stokta"
+      }
+    ],
+    "yorumlar": [],
+    "gorsel_url": null,
+    "kaynak_ozet": "796ddb29383cca81216aa3b7ee513fd8a56a108011d9b1c49471c98fb2659a91",
+    "marka_norm": "fixture",
+    "kategori_norm": "sac-bakimi",
+    "uyarilar": [
+      "Eksik: barkod"
+    ]
+  },
+  {
+    "schema_version": 1,
+    "source": "synthetic",
+    "platform": "trendyol",
+    "platform_urun_id": "98008",
+    "varyant_id": "F8",
+    "url": "https://www.trendyol.com/ornek/vucut-bakimi-p-98008",
+    "zaman": "2026-12-12T22:46:06.135259+00:00",
+    "ad": "Sentetik vucut-bakimi",
+    "marka": "Fixture",
+    "kategori_yolu": [
+      "vucut-bakimi"
+    ],
+    "fiyat": 129.9,
+    "onceki_fiyat": null,
+    "indirimli_fiyat": null,
+    "para_birimi": "TRY",
+    "stok_durumu": "stokta",
+    "barkod": null,
+    "miktar_metni": null,
+    "ozellikler": {},
+    "inci": null,
+    "puan": null,
+    "yorum_sayisi": null,
+    "degerlendirme_sayisi": null,
+    "favori_sayisi": null,
+    "satici_adi": "Örnek mağaza",
+    "satici_teklifleri": [
+      {
+        "satici": "Örnek mağaza",
+        "fiyat": 129.9,
+        "para_birimi": "TRY",
+        "stok_durumu": "stokta"
+      }
+    ],
+    "yorumlar": [],
+    "gorsel_url": null,
+    "kaynak_ozet": "7b2fa85ca7c2d96e4b931e997ffec0fb4fceaea1674df7dd2ea910e135542480",
+    "marka_norm": "fixture",
+    "kategori_norm": "vucut-bakimi",
+    "uyarilar": [
+      "Eksik: barkod"
+    ]
+  },
+  {
+    "schema_version": 1,
+    "source": "synthetic",
+    "platform": "trendyol",
+    "platform_urun_id": "98009",
+    "varyant_id": "F9",
+    "url": "https://www.trendyol.com/ornek/dudak-bakimi-p-98009",
+    "zaman": "2026-12-12T22:46:06.146165+00:00",
+    "ad": "Sentetik dudak-bakimi",
+    "marka": "Fixture",
+    "kategori_yolu": [
+      "dudak-bakimi"
+    ],
+    "fiyat": 129.9,
+    "onceki_fiyat": null,
+    "indirimli_fiyat": null,
+    "para_birimi": "TRY",
+    "stok_durumu": "stokta",
+    "barkod": null,
+    "miktar_metni": null,
+    "ozellikler": {},
+    "inci": null,
+    "puan": null,
+    "yorum_sayisi": null,
+    "degerlendirme_sayisi": null,
+    "favori_sayisi": null,
+    "satici_adi": "Örnek mağaza",
+    "satici_teklifleri": [
+      {
+        "satici": "Örnek mağaza",
+        "fiyat": 129.9,
+        "para_birimi": "TRY",
+        "stok_durumu": "stokta"
+      }
+    ],
+    "yorumlar": [],
+    "gorsel_url": null,
+    "kaynak_ozet": "49afc39925814c273fce56e29f0ea6bfced9811c85de50828052e1aaf59dfc4c",
+    "marka_norm": "fixture",
+    "kategori_norm": "dudak-bakimi",
+    "uyarilar": [
+      "Eksik: barkod"
+    ]
+  },
+  {
+    "schema_version": 1,
+    "source": "synthetic",
+    "platform": "trendyol",
+    "platform_urun_id": "98010",
+    "varyant_id": "F10",
+    "url": "https://www.trendyol.com/ornek/goz-cevresi-p-98010",
+    "zaman": "2026-12-12T22:46:06.155000+00:00",
+    "ad": "Sentetik goz-cevresi",
+    "marka": "Fixture",
+    "kategori_yolu": [
+      "goz-cevresi"
+    ],
+    "fiyat": 129.9,
+    "onceki_fiyat": null,
+    "indirimli_fiyat": null,
+    "para_birimi": "TRY",
+    "stok_durumu": "stokta",
+    "barkod": null,
+    "miktar_metni": null,
+    "ozellikler": {},
+    "inci": null,
+    "puan": null,
+    "yorum_sayisi": null,
+    "degerlendirme_sayisi": null,
+    "favori_sayisi": null,
+    "satici_adi": "Örnek mağaza",
+    "satici_teklifleri": [
+      {
+        "satici": "Örnek mağaza",
+        "fiyat": 129.9,
+        "para_birimi": "TRY",
+        "stok_durumu": "stokta"
+      }
+    ],
+    "yorumlar": [],
+    "gorsel_url": null,
+    "kaynak_ozet": "a611e4b3e7f2b0391d8b91b554459571d09274de3af9c23c12df062c98baf939",
+    "marka_norm": "fixture",
+    "kategori_norm": "goz-cevresi",
+    "uyarilar": [
+      "Eksik: barkod"
+    ]
+  },
+  {
+    "schema_version": 1,
+    "source": "synthetic",
+    "platform": "trendyol",
+    "platform_urun_id": "98011",
+    "varyant_id": "F11",
+    "url": "https://www.trendyol.com/ornek/diger-kisisel-bakim-p-98011",
+    "zaman": "2026-12-12T22:46:06.163174+00:00",
+    "ad": "Sentetik diger-kisisel-bakim",
+    "marka": "Fixture",
+    "kategori_yolu": [
+      "diger-kisisel-bakim"
+    ],
+    "fiyat": 129.9,
+    "onceki_fiyat": null,
+    "indirimli_fiyat": null,
+    "para_birimi": "TRY",
+    "stok_durumu": "stokta",
+    "barkod": null,
+    "miktar_metni": null,
+    "ozellikler": {},
+    "inci": null,
+    "puan": null,
+    "yorum_sayisi": null,
+    "degerlendirme_sayisi": null,
+    "favori_sayisi": null,
+    "satici_adi": "Örnek mağaza",
+    "satici_teklifleri": [
+      {
+        "satici": "Örnek mağaza",
+        "fiyat": 129.9,
+        "para_birimi": "TRY",
+        "stok_durumu": "stokta"
+      }
+    ],
+    "yorumlar": [],
+    "gorsel_url": null,
+    "kaynak_ozet": "36d053c93177803854ee074292d0f2444238b61882c81a85800aed1e72947e7c",
+    "marka_norm": "fixture",
+    "kategori_norm": "diger-kisisel-bakim",
+    "uyarilar": [
+      "Eksik: barkod"
+    ]
+  }
+]

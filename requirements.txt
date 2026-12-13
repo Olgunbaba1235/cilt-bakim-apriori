@@ -8,11 +8,13 @@ SQLAlchemy>=2.0.30,<3
 alembic>=1.13,<2
 psycopg[binary]>=3.2,<4
 # API
-fastapi>=0.115,<1
+fastapi>=0.121.1,<1
 uvicorn[standard]>=0.30,<1
 pydantic>=2.7,<3
 PyJWT>=2.9,<3
 cryptography>=43
+# Hız sınırı (REDIS_URL tanımlıysa)
+redis>=5,<8
 # Arayüz ve görselleştirme
 streamlit>=1.50,<2
 plotly>=5.24,<7
