@@ -14,7 +14,7 @@
 
 **Doğrulama:** ayrıntı `docs/CODEX_DENETIM_V3.md`. PostgreSQL 16 + Redis üzerinde 476 geçti / 2 atlandı; kısıtlı rol güvenlik testi ve soğuk geri yükleme geçti; motor 56/56; tsc/build temiz; dokuz tarayıcı betiği geçti.
 
-**Çalışır bırakıldı:** pilot API 18020 + 5173, demo API 18002 + 5174 (yeni kodla yeniden başlatıldı), demo PostgreSQL 15461. Demo kütüphanesi: `data/acik_lisans/` (Git ve Docker dışında).
+**Çalışır bırakıldı:** pilot API 18020 + 5173, demo API 18002 + 5174 (yeni kodla yeniden başlatıldı), demo PostgreSQL 15461. Demo kütüphanesi: `data/acik_lisans/` (Git ve Docker dışında). Demo `dermaai_qa` içinde bugün toplam 6 sentetik hesap oluştu (tarayıcı betikleri çalışan demo API'sine kayıt açtı); silinmedi.
 
 **Açık:** Docker imajı yeniden derlenmedi (yetki yok); `check-commercial-demo`, `check-motor-catalog-journey` koşulmadı; `gitleaks` yok; `frontend/run-demo-api.ps1` hâlâ eski. Dış engeller: `BLOCKERS.md` "V3".
 
