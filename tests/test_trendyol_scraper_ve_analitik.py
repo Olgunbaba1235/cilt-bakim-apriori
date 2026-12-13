@@ -11,6 +11,8 @@ from dermaai.analytics import advisor, pricing, reviews
 from dermaai.scraping import ADAPTORLER, zamanlayici
 from dermaai.services import pazar_teklif as pt
 
+from .conftest import YONETISIM
+
 F = Path(__file__).parent / "fixtures" / "scraping"
 ZAMAN = "2026-12-11T12:00:00+00:00"
 
@@ -91,7 +93,7 @@ def test_zamanlayici_sadece_trendyol_ve_kategori_kesfi(db_ortami):
 
     env = {"DERMAAI_SCRAPE_AUTOSYNC": "true", "DERMAAI_SCRAPE_LIVE": "true", "DERMAAI_SCRAPE_TRENDYOL_ETKIN": "true",
            "DERMAAI_SCRAPE_TRENDYOL_IZIN_REFERANSI": "TEST", "DERMAAI_SCRAPE_PLATFORMLAR": "trendyol",
-           "DERMAAI_SCRAPE_KATEGORI_KESIF": "true", "DERMAAI_SCRAPE_KATEGORI_SAYFA": "1"}
+           "DERMAAI_SCRAPE_KATEGORI_KESIF": "true", "DERMAAI_SCRAPE_KATEGORI_SAYFA": "1", **YONETISIM}
     with oturum() as s:
         pt.kategori_ekle(s, "trendyol", "/cilt-bakimi-x-c85", "Cilt Bakımı", "Yüz")
         r = zamanlayici.tur(s, env, lambda: Oturum(), simdi=dt.datetime(2026, 12, 11, 12, tzinfo=dt.timezone.utc), uyku=lambda x: None)

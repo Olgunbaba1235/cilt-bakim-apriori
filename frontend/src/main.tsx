@@ -11,6 +11,7 @@ import { ApiError, request, type Mode, type Product, type Profile } from "./api"
 import { Button } from "./components/ui/button";
 import { Dialog, errorText, Notifications } from "./components/workspace";
 import { Empty, useData } from "./components/analytics";
+import { DataStatus, LibraryPage, SourcesPage } from "./governance-pages";
 import {
   AdvisorPage, CatalogPage, CategoriesPage, CollectionPage, CompetitorsPage, MLPage,
   OpportunitiesPage, OverviewPage, ProcessingPage, ReportsPage, SalesPage, TrackingPage, VisualizationPage,
@@ -39,12 +40,16 @@ const pages = [
   { path: "/makine-ogrenmesi", title: "Makine öğrenmesi", subtitle: "Ürün birlikteliklerini, segmentleri, model metriklerini ve anomalileri inceleyin.", icon: Brain, view: MLPage, group: "Pazar istihbaratı" },
   { path: "/danisman", title: "AI danışmanı", subtitle: "Kaynağı ve kanıtı görülebilen pazar içgörülerini okuyun.", icon: Sparkles, view: AdvisorPage, group: "Pazar istihbaratı" },
   { path: "/yorum-analizi", title: "Yorum analizi", subtitle: "Müşteri yorumlarındaki şikâyetleri ve yapılacak işleri öncelik sırasıyla görün.", icon: Search, view: ReviewsPage, group: "Pazar istihbaratı" },
+  { path: "/icerik-kutuphanesi", title: "İçerik kütüphanesi", subtitle: "Açık lisanslı ürün ve içerik verisinde arayın, benzer formülleri karşılaştırın.", icon: Search, view: LibraryPage, group: "Pazar istihbaratı" },
+  { path: "/kaynaklar", title: "Veri kaynakları ve haklar", subtitle: "Her kaynağın lisansı, kullanım koşulu ve şu anki durumu.", icon: ShieldCheck, view: SourcesPage, group: "Veri ve yönetim" },
   { path: "/veri-toplama", title: "Veri toplama", subtitle: "Etkin veri kaynağını, sağlayıcı durumlarını ve tarama geçmişini görün.", icon: Download, view: CollectionPage, group: "Veri ve yönetim" },
   { path: "/veri-isleme", title: "Veri işleme", subtitle: "Tarama kalitesini, kabul gerekçelerini ve hata kayıtlarını inceleyin.", icon: ListFilter, view: ProcessingPage, group: "Veri ve yönetim" },
   { path: "/gorsellestirme", title: "Veri görselleştirme", subtitle: "Fiyat dağılımını, bölge kapsamını ve fiyat endeksini keşfedin.", icon: ChartNoAxesColumnIncreasing, view: VisualizationPage, group: "Veri ve yönetim" },
   { path: "/raporlar", title: "Raporlar", subtitle: "Planınıza uygun Excel ve PDF raporlarını indirin.", icon: FileChartColumn, view: ReportsPage, group: "Veri ve yönetim" },
   { path: "/hesap", title: "Hesap ayarları", subtitle: "Profilinizi, kuruluşunuzu ve aboneliğinizi görüntüleyin.", icon: Settings, view: AccountPage, group: "Veri ve yönetim" },
 ] as const;
+// Ortak katalog taramasından beslenen ekranlar; kaynak ve kapsam satırı yalnız bunlarda gösterilir.
+const catalogPaths = ["/", "/kategoriler", "/rakipler", "/urunler", "/fiyat-takibi", "/firsatlar", "/makine-ogrenmesi", "/danisman", "/veri-toplama", "/veri-isleme", "/gorsellestirme", "/raporlar"];
 const groups = ["Pazar istihbaratı", "Satış analitiği (isteğe bağlı)", "Veri ve yönetim"] as const;
 type DialogKind = "login" | "register" | "search" | "notifications" | "profile";
 const post = (body?: unknown): RequestInit => ({ method: "POST", ...(body === undefined ? {} : { body: JSON.stringify(body) }) });
@@ -211,7 +216,8 @@ function App() {
         <div className="page-heading"><div><h1>{active?.title ?? "Sayfa bulunamadı"}</h1>{active && <p>{active.subtitle}</p>}</div>
           {mode && <div className="segmented environment-switch" aria-label="Veri ortamı"><span>{mode === "demo" ? "Demo veri" : "Gerçek veri"}</span>{localSwitch && <a href={alternate.href}>{mode === "demo" ? "Gerçek ortama geç" : "Demo ortamını aç"}</a>}</div>}
         </div>
-        {mode === "demo" && <p className="demo-note" role="status">Demo veri · İzole karantina arşivi. Ticari analiz veya satış verisi olarak kullanılmaz.</p>}
+        {mode === "demo" && !["/icerik-kutuphanesi", "/kaynaklar"].includes(location.pathname) && <p className="demo-note" role="status">Demo veri · İzole karantina arşivi. Ticari analiz veya satış verisi olarak kullanılmaz.</p>}
+        {mode && profile && (catalogPaths.includes(location.pathname) || location.pathname.startsWith("/urun/")) && <DataStatus key={`${mode}-${location.pathname}`} mode={mode} />}
         {environment.error && <div className="error retry" role="alert"><span>{environment.error}</span><Button variant="outline" onClick={environment.reload}>Yeniden dene</Button></div>}
         {sessionError && <div className="error retry" role="alert"><span>{sessionError}</span><Button variant="outline" onClick={() => { setSessionError(""); setInitializing(true); setSessionAttempt((n) => n + 1); }}>Yeniden dene</Button></div>}
         {(environment.loading || initializing) && <div className="panel" role="status"><span className="sr-only">Çalışma alanı yükleniyor.</span><div className="skeleton chart-skeleton" /></div>}

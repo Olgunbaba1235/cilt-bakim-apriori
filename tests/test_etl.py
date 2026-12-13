@@ -205,4 +205,5 @@ def test_satici_artimli_imlec_ve_hatali_adim(db_ortami):
         t = collection.satici_senkron(s, user.organizasyon_id, istemci=Istemci(), artimli=True)
         assert t.durum == "partial" and t.hatalar[0].asama == "siparisler"
         kayitli = baglanti.son_senkron
-        assert kayitli.replace(tzinfo=dt.timezone.utc) == imlec
+        # SQLite dilimsiz UTC, PostgreSQL oturum diliminde dilimli değer döndürür.
+        assert (kayitli if kayitli.tzinfo else kayitli.replace(tzinfo=dt.timezone.utc)) == imlec

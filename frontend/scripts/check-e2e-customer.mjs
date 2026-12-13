@@ -75,8 +75,8 @@ try {
 
   // 3) Plan: ödeme sağlayıcısı yok; test hesabı arka planda Professional'a geçirilir (billing.odeme_onayla), sonra oturum yenilenir
   assert.equal(py("upgrade"), "ok");
-  await page.goto(origin + "/");
-  await page.waitForURL(/\/aksiyonlar$/);                                                    // satıcı planı → ilk ekran "Bugün ne yapmalı"
+  // Satıcı verisi henüz yokken ana ekran Pazar özetidir; aksiyon ekranına doğrudan gidilir.
+  await page.goto(origin + "/aksiyonlar");
   await page.getByText(/Gerçek satış verisi yok/).waitFor();                                 // veri yok: uydurma sonuç yok
   await page.getByRole("link", { name: /Satıcı hesabını bağla ve senkronla/ }).waitFor();   // sonraki adım gösterilir
 

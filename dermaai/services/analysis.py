@@ -14,6 +14,7 @@ import pandas as pd
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from .. import governance
 from ..analytics import advisor, ingredients, market, pricing
 from ..analytics.methods import SURUMLER
 from ..config import ayarlar
@@ -56,7 +57,7 @@ class Filtre:
 
 def kaynak_bilgisi(s: Session, mod: str = "gercek", tarama_id: int | None = None) -> dict | None:
     t = dataset.aktif_tarama(s, mod) if tarama_id is None else s.get(Tarama, tarama_id)
-    if t is None or not t.terfi or t.karantina != (mod == "demo"):
+    if t is None or not t.terfi or t.karantina != (mod == "demo") or (mod != "demo" and t.kaynak not in governance.gosterilebilir_tarama_kodlari()):
         return None
     return {"tarama_id": t.id, "kaynak": t.kaynak, "tarih": t.baslangic.strftime("%Y-%m-%d %H:%M") if t.baslangic else None,
             "robots_uyumlu": t.robots_uyumlu, "karantina": t.karantina, "mod": mod, "kapsama": t.kapsama,

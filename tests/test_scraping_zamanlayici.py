@@ -10,6 +10,8 @@ from dermaai.db.models import PazarKategorisi, PazarTeklifi
 from dermaai.scraping import zamanlayici
 from dermaai.services import pazar_teklif as pt
 
+from .conftest import YONETISIM
+
 F = Path(__file__).parent / "fixtures" / "scraping"
 OKU = lambda a: (F / a).read_text(encoding="utf-8")
 T0 = dt.datetime(2026, 12, 11, 12, tzinfo=dt.timezone.utc)
@@ -39,7 +41,7 @@ class Oturum:
 
 def env(**ek):
     return {"DERMAAI_SCRAPE_AUTOSYNC": "true", "DERMAAI_SCRAPE_LIVE": "true", "DERMAAI_SCRAPE_TRENDYOL_ETKIN": "true",
-            "DERMAAI_SCRAPE_TRENDYOL_IZIN_REFERANSI": "TEST", **ek}
+            "DERMAAI_SCRAPE_TRENDYOL_IZIN_REFERANSI": "TEST", **YONETISIM, **ek}
 
 
 def yonlendir(url):

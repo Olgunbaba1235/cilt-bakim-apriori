@@ -9,6 +9,8 @@ Güvenlik/doğruluk kuralları:
 """
 from __future__ import annotations
 
+from .. import governance
+
 import datetime as dt
 import os
 import statistics
@@ -34,6 +36,7 @@ def _utc(x: dt.datetime) -> dt.datetime:
 
 def _son_gozlemler(s: Session, kaynaklar: list[str]) -> dict[tuple[str, str], PazarApiGozlemi]:
     son: dict[tuple[str, str], PazarApiGozlemi] = {}
+    kaynaklar = [k for k in kaynaklar if governance.karar(k, "ticari_gosterim")[0]]     # durdurulan kaynak müşteriye sunulmaz
     for o in s.scalars(select(PazarApiGozlemi).where(PazarApiGozlemi.kaynak.in_(kaynaklar)).order_by(PazarApiGozlemi.zaman)):
         son[(o.kaynak, o.urun_anahtari)] = o
     return son

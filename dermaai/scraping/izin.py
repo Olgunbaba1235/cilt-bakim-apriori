@@ -10,6 +10,8 @@ from __future__ import annotations
 import os
 from dataclasses import dataclass, field
 
+from .. import governance
+
 DENETIM = {
     "trendyol": {"robots": "Erişilebilir (HTTP 200). Kategori sayfaları izinli; `sst`, `q`, `pr` vb. sorgu parametreleri yasak.",
                  "kosullar": "Yazılı toplama izni YOK (BLOCKERS B-MI). Doğrudan toplama kapalı."},
@@ -47,5 +49,6 @@ def izin_durumu(kod: str, env=None) -> KaynakIzni:
         eksik.append(f"Kaynak anahtarı kapalı (DERMAAI_SCRAPE_{k}_ETKIN).")
     if not str(env.get(f"DERMAAI_SCRAPE_{k}_IZIN_REFERANSI", "")).strip():
         eksik.append(f"Yazılı izin referansı yok (DERMAAI_SCRAPE_{k}_IZIN_REFERANSI).")
+    eksik += governance.canli_eksikler(kod, env)          # merkezi kaynak kaydı: durum, durdurma, güncel koşul onayı, alan kapsamı
     d = DENETIM.get(kod, {})
     return KaynakIzni(kod, not eksik, eksik, d.get("robots", "Denetlenmedi."), d.get("kosullar", "Denetlenmedi."))

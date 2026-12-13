@@ -16,6 +16,10 @@ KOK = Path(__file__).resolve().parent.parent
 ESKI = KOK / "data" / "legacy" / "2026-12-04T20-10_trendyol_sst_bestseller.jsonl"
 FIKSTUR = Path(__file__).parent / "fixtures"
 
+# Canlı toplama için yönetişim beyanları (yalnız TEST): güncel koşul onayı ve sentetik iznin kapsadığı alanlar.
+YONETISIM = {"DERMAAI_KAYNAK_TRENDYOL_WEB_SURUM": "2026-12-13",
+             "DERMAAI_KAYNAK_TRENDYOL_WEB_ALANLAR": "urun_adi,marka,kategori,barkod,varyant,baglanti,fiyat,puan,degerlendirme_sayisi,ozellikler,icerik,satici,stok,gorsel,yorum_ozeti"}
+
 os.environ.setdefault("RATE_LIMIT_ENABLED", "false")  # hız sınırı kendi testinde açılır
 os.environ.setdefault("SECRET_KEY", secrets.token_urlsafe(48))
 try:
@@ -47,6 +51,13 @@ def props_html(urunler: list[dict], toplam: int = 1000, sayfa: int = 1) -> str:
     govde = json.dumps({"context": {"x": "a}b"}, "data": {"products": urunler, "total": toplam, "pageIndex": sayfa}},
                        ensure_ascii=False)
     return f'<html><script>var a="}}";</script><script>window["__single-search-result__PROPS"]={govde}</script></html>'
+
+
+@pytest.fixture(autouse=True)
+def kaynak_durumu_izole(tmp_path, monkeypatch):
+    """Testler geliştiricinin gerçek durdurma dosyasını okumaz/yazmaz."""
+    monkeypatch.setenv("DERMAAI_KAYNAK_DURUM_DOSYASI", str(tmp_path / "kaynak_durumu.json"))
+    monkeypatch.delenv("DERMAAI_KAYNAK_DURDUR", raising=False)
 
 
 @pytest.fixture

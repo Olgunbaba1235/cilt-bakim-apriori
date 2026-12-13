@@ -15,6 +15,7 @@ from sqlalchemy import select, text
 from sqlalchemy.exc import DataError, IntegrityError
 from sqlalchemy.orm import Session
 
+from .. import governance
 from ..collectors.trendyol_public import TaramaSonucu
 from ..config import Ayarlar, ayarlar
 from ..db.models import Tarama, TaramaHatasiKaydi, Urun, UrunAnlik
@@ -62,6 +63,7 @@ def _yukleme_kilidi(s: Session):
 def taramayi_kaydet(s: Session, sonuc: TaramaSonucu, kayitlar: list[dict], eski_aktarim: bool = False,
                     notlar: str | None = None, cfg: Ayarlar | None = None,
                     aktarim_anahtari: str | None = None, karantina: bool = False) -> Tarama:
+    governance.sart_kos(sonuc.kaynak, "demo" if eski_aktarim or karantina else "aktarim")
     urunler, anliklar, rapor, karar, atlanan = _degerlendir(
         sonuc, kayitlar, cfg or ayarlar(), dosya=aktarim_anahtari is not None, eski_aktarim=eski_aktarim)
     _yukleme_kilidi(s)

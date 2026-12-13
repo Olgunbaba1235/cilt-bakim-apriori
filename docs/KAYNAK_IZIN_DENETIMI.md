@@ -15,3 +15,5 @@ Adaptörler **sentetik** HTML örnekleriyle (`tests/fixtures/scraping/`, gerçek
 
 ## Eski Streamlit ↔ DermaAI karşılaştırması
 Streamlit görünümleri (`dermaai/ui/views`: pazar, takip, satış, danışman, hesap) korunur, silinmedi. React'ta karşılıkları mevcut: genel özet, kategori, marka, ürün detayı/fiyat geçmişi, fiyat takibi/endeksi, danışman, haftalık rapor. Eksik/yeni: platform karşılaştırma ve teklif ekranı (API hazır: `/pazar/platformlar`, `/pazar/platform-karsilastirma`, `/pazar/teklifler`; React sayfası henüz YOK), müşteri yorum özeti ve içerik analizi çok platformlu veriye bağlanmadı.
+
+> **13 Aralık 2026:** izinler artık `dermaai/governance/kaynaklar.json` kaydından uygulanır; yardımcı kaynak araştırması: [KAYNAK_ARASTIRMASI.md](KAYNAK_ARASTIRMASI.md).

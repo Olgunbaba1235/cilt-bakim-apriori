@@ -44,6 +44,7 @@ def test_hak_kapisi_varsayilan_kapali(db_ortami, monkeypatch):
 
 def test_eslesme_onay_tazelik_supheli_ve_tenant(db_ortami, monkeypatch):
     monkeypatch.setenv("DERMAAI_MARKET_API_CUSTOMER_SOURCES", "roketfy")
+    monkeypatch.setenv("ROKETFY_RIGHTS_VERIFIED", "true")
     with db_ortami.oturum() as s:
         k = _kur(s)
         k2 = _kur(s, "b@baska.com")
@@ -71,6 +72,7 @@ def test_eslesme_onay_tazelik_supheli_ve_tenant(db_ortami, monkeypatch):
 
 def test_radar_kaynaklari_ayri_ve_etiketli(db_ortami, monkeypatch):
     monkeypatch.setenv("DERMAAI_MARKET_API_CUSTOMER_SOURCES", "roketfy")
+    monkeypatch.setenv("ROKETFY_RIGHTS_VERIFIED", "true")
     with db_ortami.oturum() as s:
         _gozlem(s, "gtin:1", 100, gun_once=3)
         _gozlem(s, "gtin:1", 70, gun_once=1)

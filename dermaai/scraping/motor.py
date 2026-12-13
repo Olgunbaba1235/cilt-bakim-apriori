@@ -12,10 +12,11 @@ import time
 from dataclasses import dataclass
 from pathlib import Path
 
+from .. import governance
 from ..collectors.robots import RobotsDenetcisi
 from .adaptor import KategoriAdayi, KaynakAdaptoru, ListeKarti, SayfaYapisiHatasi, engel_nedeni
 from .izin import izin_durumu
-from .model import UrunGozlemi
+from .model import UrunGozlemi, kalite_skoru
 from .kilit import KilitKaybedildi
 
 GECICI_KODLAR = {408, 425, 429, 500, 502, 503, 504}
@@ -147,7 +148,10 @@ class Toplayici:
         sonuc, hatalar = [], []
         for u in urller:
             try:
-                sonuc.append(self.a.urun_ayikla(self.getir(u), u, self.simdi().isoformat()))
+                g = self.a.urun_ayikla(self.getir(u), u, self.simdi().isoformat())
+                governance.alan_suz_gozlem(g, governance.izinli_alanlar(self.a.kod, self.env))   # izin dışı alan saklanmaz
+                g.kalite = kalite_skoru(g)
+                sonuc.append(g)
             except SayfaYapisiHatasi as e:
                 hatalar.append((u, str(e)[:200]))
         return sonuc, hatalar

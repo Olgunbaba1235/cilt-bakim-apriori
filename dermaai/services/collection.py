@@ -10,7 +10,9 @@ from cryptography.fernet import InvalidToken
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from .. import governance
 from ..collectors import trendyol_public
+from ..scraping.izin import izin_durumu
 from ..collectors.trendyol_public import TaramaHatasi, TaramaSonucu
 from ..scraping.kilit import ToplayiciMesgul, korumali_oturum, trendyol_kilidi
 from ..collectors.trendyol_seller import (SaticiApiHatasi, SaticiKimligi, TrendyolSaticiIstemcisi,
@@ -29,6 +31,10 @@ class ToplamaDevreDisi(Exception):
     pass
 
 
+# Bu toplayıcı ham ürün kartını saklar; aşağıdaki alanların TAMAMI izin kapsamında değilse çalışmaz.
+KAMU_TOPLAYICI_ALANLARI = ("urun_adi", "marka", "kategori", "baglanti", "fiyat", "puan", "degerlendirme_sayisi", "ozellikler", "satici")
+
+
 def kamu_taramasi(s: Session, cfg: Ayarlar | None = None, sayfa: int | None = None, kategoriler=None,
                   gunluk=print, oturum=None) -> Tarama:
     cfg = cfg or ayarlar()
@@ -36,6 +42,11 @@ def kamu_taramasi(s: Session, cfg: Ayarlar | None = None, sayfa: int | None = No
         raise ToplamaDevreDisi(
             "Kamu sayfası toplama kapalı (TRENDYOL_PUBLIC_COLLECTION_ENABLED=false). Trendyol kullanım koşullarını "
             "inceleyip izin verdiğinizden emin olduktan sonra açın; yetkili satıcı verisi için satıcı API bağlantısını kullanın.")
+    izin = izin_durumu("trendyol")
+    eksik_alan = set(KAMU_TOPLAYICI_ALANLARI) - governance.izinli_alanlar("trendyol")
+    if not izin.canli_izinli or eksik_alan:
+        raise ToplamaDevreDisi("Kaynak kaydı canlı toplamaya izin vermiyor: " + "; ".join(
+            izin.eksikler + ([f"İzin kapsamında olmayan alanlar: {', '.join(sorted(eksik_alan))}."] if eksik_alan else [])))
     try:
         with trendyol_kilidi() as kira, (oturum or requests.Session()) as o:
             sonuc, kayitlar = trendyol_public.topla(korumali_oturum(o, kira), sayfa or cfg.kamu_sayfa_sayisi, kategoriler, ajan=cfg.kullanici_ajani,

@@ -9,9 +9,11 @@ from dermaai.scraping import ADAPTORLER
 from dermaai.scraping.izin import izin_durumu
 from dermaai.scraping.motor import CanliTaramaKapali, KaynakDurduruldu, KaynakDurumu, Toplayici
 
+from .conftest import YONETISIM
+
 F = Path(__file__).parent / "fixtures" / "scraping"
 ROBOTS = "User-agent: *\nDisallow: /gizli/\nDisallow: /*?sst=\n"
-ACIK = {"DERMAAI_SCRAPE_LIVE": "true", "DERMAAI_SCRAPE_TRENDYOL_ETKIN": "true", "DERMAAI_SCRAPE_TRENDYOL_IZIN_REFERANSI": "TEST-IZIN-1"}
+ACIK = {"DERMAAI_SCRAPE_LIVE": "true", "DERMAAI_SCRAPE_TRENDYOL_ETKIN": "true", "DERMAAI_SCRAPE_TRENDYOL_IZIN_REFERANSI": "TEST-IZIN-1", **YONETISIM}
 URUN = "https://www.trendyol.com/la-roche-posay/anthelios-p-111222333"
 
 

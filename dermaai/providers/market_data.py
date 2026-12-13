@@ -9,6 +9,8 @@ Parçalar: kredi bütçesi, dinamik yenileme planı, kalite kontrolü + tekille�
 """
 from __future__ import annotations
 
+from .. import governance
+
 import datetime as dt
 import hashlib
 import math
@@ -201,6 +203,7 @@ class PazarSaglayici:
             e.append("API anahtarı yok.")
         if not self.etkin:
             e.append("Sağlayıcı açıkça etkinleştirilmedi.")
+        e += governance.karar(self.kod, "aktarim")[1]           # kaynak kaydı: durdurma ve durum
         if not self.butce.gecerli():
             e.append("Pozitif günlük ve aylık kredi sınırı tanımlı değil.")
         if not self.ticari_haklar_dogrulandi:

@@ -17,6 +17,8 @@ from dermaai.scraping import kilit, zamanlayici
 from dermaai.services import motor_aktarim as ma
 from dermaai.services import motor_durum
 
+from .conftest import YONETISIM
+
 V2 = Path(__file__).parent / "fixtures" / "motor" / "v2"
 JOBS = json.loads((V2 / "jobs.json").read_text("utf-8"))
 TAM, DELTA = JOBS[0][0], JOBS[1][0]
@@ -156,7 +158,7 @@ def test_toplayici_durumu_ucu_motor_dosyasini_verir(db_ortami, tmp_path, monkeyp
 
 # ------------------------------------------------------------------ iki toplayıcı
 IZINLI = {"DERMAAI_SCRAPE_AUTOSYNC": "true", "DERMAAI_SCRAPE_LIVE": "true", "DERMAAI_SCRAPE_TRENDYOL_ETKIN": "true",
-          "DERMAAI_SCRAPE_TRENDYOL_IZIN_REFERANSI": "TEST-REF", "DERMAAI_SCRAPE_PLATFORMLAR": "trendyol"}
+          "DERMAAI_SCRAPE_TRENDYOL_IZIN_REFERANSI": "TEST-REF", "DERMAAI_SCRAPE_PLATFORMLAR": "trendyol", **YONETISIM}
 
 
 def _istek_yasak():
@@ -194,6 +196,8 @@ def test_kamu_taramasi_kilit_mesgulken_baslamaz(db_ortami, tmp_path, monkeypatch
     from dermaai.config import ayarlar
     from dermaai.services import collection
     monkeypatch.setenv("DERMAAI_TRENDYOL_KILIT", str(tmp_path / "kilit"))
+    for ad, deger in IZINLI.items():
+        monkeypatch.setenv(ad, deger)
     with kilit.trendyol_kilidi(), db_ortami.oturum() as s:
         with pytest.raises(collection.ToplamaDevreDisi, match="Başka bir Trendyol"):
             collection.kamu_taramasi(s, replace(ayarlar(), kamu_toplama_acik=True))

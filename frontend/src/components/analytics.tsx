@@ -124,7 +124,7 @@ export function Heatmap({ cells, label, unit = "%", signed = false, digits = 1 }
   const rowNames = [...new Set(cells.map((c) => c.row))], columnNames = [...new Set(cells.map((c) => c.column))];
   const max = (signed ? Math.max(...valid.map((c) => Math.abs(Number(c.value)))) : Math.max(...valid.map((c) => Number(c.value)))) || 1;
   const lookup = new Map(cells.map((c) => [`${c.row}\u0000${c.column}`, c.value]));
-  return <div className="heatmap-scroll"><table className="heatmap" aria-label={label}>
+  return <div className="heatmap-scroll" tabIndex={0} role="region" aria-label={`${label} (kaydırılabilir)`}><table className="heatmap" aria-label={label}>
     <thead><tr><th scope="col" /><>{columnNames.map((c) => <th key={c} scope="col">{c}</th>)}</></tr></thead>
     <tbody>{rowNames.map((r) => <tr key={r}><th scope="row">{r}</th>{columnNames.map((c) => {
       const v = lookup.get(`${r}\u0000${c}`) ?? null;

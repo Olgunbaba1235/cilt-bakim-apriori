@@ -111,6 +111,14 @@ def main(argv=None):
     ap = argparse.ArgumentParser(prog="dermaai")
     alt = ap.add_subparsers(dest="komut", required=True)
     alt.add_parser("init-db")
+    alt.add_parser("kaynak-durum", help="Kaynak kaydı ve güncel kararlar")
+    p = alt.add_parser("kaynak-durdur", help="Kaynağın veri akışını ve ticari gösterimini hemen durdurur")
+    p.add_argument("kod")
+    p.add_argument("neden")
+    p = alt.add_parser("kaynak-ac", help="Elle yapılan durdurmayı kaldırır")
+    p.add_argument("kod")
+    p = alt.add_parser("acik-veri-aktar", help="Open Beauty Facts CSV dışa aktarımını ayrı kütüphaneye yükler")
+    p.add_argument("dosya")
     p = alt.add_parser("import-legacy")
     p.add_argument("yol", nargs="?", default=str(ESKI_VERI))
     p = alt.add_parser("collect-public")
@@ -196,7 +204,26 @@ def main(argv=None):
     if a.komut in {"daily", "worker", "weekly-reports"}:
         require_runtime("dermaai_worker")
 
-    if a.komut == "init-db":
+    if a.komut in ("kaynak-durum", "kaynak-durdur", "kaynak-ac", "acik-veri-aktar"):      # veritabanı gerektirmez
+        from . import governance
+        if a.komut == "kaynak-durdur":
+            governance.durdur(a.kod, a.neden)
+            if (governance.kayit(a.kod) or {}).get("platform") == "trendyol":
+                from .services import motor_durum
+                yazilan = motor_durum.motoru_durdur()
+                print(f"Bağımsız motora STOP yazıldı: {yazilan[0]}" if yazilan else
+                      "UYARI: motora STOP yazılamadı (klasör tanımsız veya salt okunur); bağımsız motoru ayrıca durdurun.")
+        elif a.komut == "kaynak-ac":
+            governance.ac(a.kod)
+        elif a.komut == "acik-veri-aktar":
+            from .acik_veri import obf
+            print(obf.ice_aktar(Path(a.dosya)))
+            return
+        durdurulan = governance.durdurulanlar()
+        for r in governance.kayitlar():
+            gosterim = "gösterilebilir" if governance.karar(r["kod"], "ticari_gosterim")[0] else "ticari gösterim kapalı"
+            print(f"{r['kod']:<22} {r['durum']:<12} {gosterim}" + (f" · DURDURULDU: {durdurulan[r['kod']]}" if r["kod"] in durdurulan else ""))
+    elif a.komut == "init-db":
         tablolari_olustur()
         print("Tablolar hazır.")
     elif a.komut == "import-legacy":

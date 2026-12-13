@@ -1,3 +1,24 @@
+# Oturum 17 (13 Aralık 2026) — V3: kaynak yönetişimi, açık veri kütüphanesi (Claude Code)
+
+**Kullanıcı kararı:** V3 strateji düzeltmesi: ana pazar kaynağı Trendyol kalır, bağımsız motor korunur, Amazon/Hepsiburada işi yapılmaz, satıcı mağazası zorunlu değildir, mevcut özellikler kaldırılmaz.
+
+**Yapıldı**
+- Güvenli noktalar: uygulama `5585ac5` (V3 öncesi), motor deposu Git'e alındı (`6ae8a71`). Push yok.
+- Kaynak kaydı ve fail-closed kapı (`dermaai/governance/`): lisans, koşul, otomatik erişim, ticari kullanım, saklama, alanlar, istek sınırı, son inceleme, durum. Kayıtta olmayan/incelenmemiş kaynak engellenir; kayıt güncellenince eski onay geçersizleşir.
+- `python -m dermaai.cli kaynak-durum | kaynak-durdur <kod> <neden> | kaynak-ac <kod> | acik-veri-aktar <dosya>`. Trendyol durdurulunca bağımsız motora da `STOP` yazılır; `kaynak-ac` motoru başlatmaz.
+- Open Beauty Facts içerik kütüphanesi (ayrı SQLite, ODbL atfı). Gerçek resmi dışa aktarım yüklendi: 53.896 ürün, 23.518 içerikli; `869` barkodlu yalnız 414.
+- Arayüz: analiz ekranlarında kaynak/güncellik/kapsam/eksik satırı; "İçerik kütüphanesi" ve "Veri kaynakları ve haklar" sayfaları.
+- Özellik bayrakları (`DERMAAI_KAPALI_OZELLIKLER`), kayıtlı haftalık rapor kapısı, KVKK dışa aktarımına müşteri verisi, Compose'a yönetişim ayarları ve `yonetisim` birimi.
+
+**Davranış değişikliği:** Trendyol canlı toplama artık iki beyan daha ister: `DERMAAI_KAYNAK_TRENDYOL_WEB_SURUM` ve `..._ALANLAR` (bkz. `.env.example`). Canlı toplama KAPALI.
+
+**Doğrulama:** ayrıntı `docs/CODEX_DENETIM_V3.md`. PostgreSQL 16 + Redis üzerinde 476 geçti / 2 atlandı; kısıtlı rol güvenlik testi ve soğuk geri yükleme geçti; motor 56/56; tsc/build temiz; dokuz tarayıcı betiği geçti.
+
+**Çalışır bırakıldı:** pilot API 18020 + 5173, demo API 18002 + 5174 (yeni kodla yeniden başlatıldı), demo PostgreSQL 15461. Demo kütüphanesi: `data/acik_lisans/` (Git ve Docker dışında).
+
+**Açık:** Docker imajı yeniden derlenmedi (yetki yok); `check-commercial-demo`, `check-motor-catalog-journey` koşulmadı; `gitleaks` yok; `frontend/run-demo-api.ps1` hâlâ eski. Dış engeller: `BLOCKERS.md` "V3".
+
+
 # Oturum 16f (13 Aralık 2026) — V3 planı alındı (EKSİK), başlangıç denetimi (Claude Code)
 
 - Kullanıcının "DERMAAI V3 — Ethical Data Intelligence Master Plan" metni 3. bölümde ("- K") kesik geldi. Kalanı gelene kadar V3 uygulaması BAŞLAMADI.

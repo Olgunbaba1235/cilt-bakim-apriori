@@ -40,8 +40,9 @@ from ..db.models import DemoTalebi, DestekKaydi, FiyatAlarmi, GuvenlikOlayi, Haf
 from ..db.session import _fabrika, motor, oturum, tenant_bagla
 from ..db.runtime_roles import require_runtime
 from ..logging_config import istek_kimligi, kur
-from ..services import accounts, analysis, billing, collection, commercial, dataset, ingestion, invitations, llm_usage, plans, sessions
+from ..services import accounts, analysis, billing, collection, commercial, dataset, ingestion, invitations, llm_usage, plans, privacy, sessions
 from ..services.security import amac_anahtari, sifre_dogrula, token_coz
+from ..governance.ozellikler import kapali_yol
 from .proxy import istemci_ip
 from .ratelimit import MUAF, SayacKullanilamiyor, kural, olustur
 
@@ -94,6 +95,9 @@ async def istek_ara_katmani(istek: Request, sonraki):
                 log.warning("hiz_siniri", extra={"yol": yol, "onek": onek})
                 return JSONResponse({"detail": "Çok fazla istek. Lütfen biraz sonra tekrar deneyin.", "istek_id": rid},
                                     status_code=429, headers={"Retry-After": str(sonra), "X-Request-ID": rid})
+        if (ozellik := kapali_yol(yol)):
+            return JSONResponse({"detail": f"Bu özellik veri hakkı veya veri kalitesi nedeniyle geçici olarak kapalı ({ozellik}).", "istek_id": rid},
+                                status_code=403, headers={"X-Request-ID": rid})
         agir = yol in {"/analiz/yz", "/rapor"} or (yol == "/veri/aktarim" and istek.method == "POST")
         if agir and not _agir_istek.acquire(blocking=False):
             return JSONResponse({"detail": "Analiz kapasitesi dolu. Tekrar deneyin."}, status_code=429,
@@ -508,7 +512,8 @@ def veri_disa_aktar(k: Sahip, s: Oturum):
     veri = js({"kurulus": k.organizasyon.ad,
                "uyeler": [{"eposta": u.eposta, "ad_soyad": u.ad_soyad, "rol": u.rol, "aktif": u.aktif}
                           for u in accounts.kullanicilar(s, k.organizasyon_id)],
-               "takip": commercial.takip_listesi(s, k.organizasyon_id), "alarmlar": commercial.alarmlar(s, k.organizasyon_id)})
+               "takip": commercial.takip_listesi(s, k.organizasyon_id), "alarmlar": commercial.alarmlar(s, k.organizasyon_id),
+               "musteri_verisi": privacy.musteri_verisi(s, k.organizasyon_id)})
     return JSONResponse(veri, headers={"Content-Disposition": 'attachment; filename="dermaai_kurulus.json"'})
 
 
@@ -1141,6 +1146,8 @@ def haftalik_rapor_indir(hafta: dt.date, k: Kul, s: Oturum):
     rapor = s.get(HaftalikRapor, (k.organizasyon_id, hafta))
     if rapor is None:
         raise HTTPException(404, "Bu haftaya ait rapor bulunamadı.")
+    if dataset.gosterilemeyen_veri_var(s):
+        raise HTTPException(403, "Bir veri kaynağı durdurulduğu veya kullanım hakkı değiştiği için kayıtlı raporlar geçici olarak kapalı.")
     return Response(rapor.govde, media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
                     headers={"Content-Disposition": f'attachment; filename="dermaai-{hafta}.xlsx"'})
 
@@ -1314,3 +1321,8 @@ app.include_router(_satis_router)
 from .platform_router import router as _platform_router  # noqa: E402
 
 app.include_router(_platform_router)
+
+# Kaynak kaydı, veri durumu ve açık veri uçları (bağımlılıklar yukarıda tanımlandığı için sonda).
+from .yonetisim_router import router as _yonetisim_router  # noqa: E402
+
+app.include_router(_yonetisim_router)

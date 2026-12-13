@@ -81,3 +81,21 @@ def oku(env=None, simdi: dt.datetime | None = None) -> dict:
                             for h in (veri.get("recent_errors") or [])[:20] if isinstance(h, dict)]}
     except (OSError, ValueError, KeyError, TypeError, AttributeError):
         return {**sonuc, "durum": "okunamadi"}
+
+
+def motoru_durdur(env=None) -> list[str]:
+    """Kaynak durdurulunca bağımsız motorun da istek atmaması için canlı durum klasörüne STOP yazar (motor her istekten önce bakar).
+    Yalnız durdurur: yeniden başlatma motorun kendi komutuyla (`run.ps1 -Action start`) ve elle yapılır. Motor yapılandırılmamışsa boş döner."""
+    import os
+    from pathlib import Path
+    env = os.environ if env is None else env
+    klasor = str(env.get("DERMAAI_MOTOR_KLASOR") or "").strip()
+    if not klasor or not Path(klasor).is_dir():
+        return []
+    hedef = Path(klasor) / "state" / "live" / "STOP"
+    try:
+        hedef.parent.mkdir(parents=True, exist_ok=True)
+        hedef.write_text("DermaAI kaynak kaydından durduruldu", "utf-8")
+    except OSError:          # salt okunur bağlanmış klasör (konteyner): çağıran uyarır
+        return []
+    return [str(hedef)]

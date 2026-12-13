@@ -2,9 +2,10 @@
 from __future__ import annotations
 
 import pandas as pd
-from sqlalchemy import func, or_, select
+from sqlalchemy import and_, func, or_, select
 from sqlalchemy.orm import Session
 
+from .. import governance
 from ..db.models import SATICI_TARAMA_KAYNAKLARI, Tarama, TaramaHatasiKaydi, Urun, UrunAnlik
 
 URUN_KOLONLARI = [Urun.ad, Urun.marka, Urun.yaprak_kategori, Urun.bolge, Urun.url, Urun.birim, Urun.birim_miktar,
@@ -22,7 +23,17 @@ VERI_MODLARI = ("gercek", "demo")
 def _mod_kosulu(mod: str):
     if mod not in VERI_MODLARI:
         raise ValueError("Veri modu 'gercek' ya da 'demo' olmalı.")
-    return Tarama.karantina.is_(mod == "demo")
+    if mod == "demo":
+        return Tarama.karantina.is_(True)
+    # Ticari gösterim yalnız kaynak kaydının şu an izin verdiği kaynaklardan (durdurulan kaynak anında düşer).
+    return and_(Tarama.karantina.is_(False), Tarama.kaynak.in_(governance.gosterilebilir_tarama_kodlari()))
+
+
+def gosterilemeyen_veri_var(s: Session) -> bool:
+    """Veritabanında, kaynağı şu an ticari gösterime kapalı (durdurulmuş ya da hakkı değişmiş) ortak katalog verisi var mı?
+    Kayıtlı raporlar hangi kaynaktan üretildiğini saklamaz; böyle bir durumda indirilmeleri kapatılır (fail-closed)."""
+    acik = [*governance.gosterilebilir_tarama_kodlari(), *SATICI_TARAMA_KAYNAKLARI]
+    return s.scalar(select(Tarama.id).where(Tarama.terfi.is_(True), Tarama.karantina.is_(False), Tarama.kaynak.notin_(acik)).limit(1)) is not None
 
 
 def aktif_tarama(s: Session, mod: str = "gercek") -> Tarama | None:

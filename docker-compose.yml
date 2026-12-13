@@ -6,6 +6,17 @@ x-uygulama: &uygulama
   image: dermaai-app:local   # tek imaj, tüm Python servisleri paylaşır
   restart: unless-stopped
 
+# Kaynak yönetişimi: api ve worker aynı ayarları ve aynı durdurma dosyasını görür.
+x-yonetisim: &yonetisim
+  DERMAAI_KAYNAK_DURUM_DOSYASI: /app/data/yonetisim/kaynak_durumu.json
+  DERMAAI_ACIK_VERI_DB: /app/data/yonetisim/open_beauty_facts.sqlite3
+  DERMAAI_KAYNAK_DURDUR: "${DERMAAI_KAYNAK_DURDUR:-}"
+  DERMAAI_KAPALI_OZELLIKLER: "${DERMAAI_KAPALI_OZELLIKLER:-}"
+  DERMAAI_KAYNAK_TRENDYOL_WEB_SURUM: "${DERMAAI_KAYNAK_TRENDYOL_WEB_SURUM:-}"
+  DERMAAI_KAYNAK_TRENDYOL_WEB_ALANLAR: "${DERMAAI_KAYNAK_TRENDYOL_WEB_ALANLAR:-}"
+  MAVIAPI_RIGHTS_VERIFIED: "${MAVIAPI_RIGHTS_VERIFIED:-false}"
+  ROKETFY_RIGHTS_VERIFIED: "${ROKETFY_RIGHTS_VERIFIED:-false}"
+
 services:
   db:
     image: postgres:16-alpine
@@ -45,7 +56,9 @@ services:
     <<: *uygulama
     command: ["uvicorn", "dermaai.api.main:app", "--host", "0.0.0.0", "--port", "8000", "--no-access-log",
               "--no-proxy-headers"]
+    volumes: [yonetisim:/app/data/yonetisim]
     environment:
+      <<: *yonetisim
       DERMAAI_ENV: production
       DATABASE_URL: ${DERMAAI_APP_DATABASE_URL:?DERMAAI_APP_DATABASE_URL gerekli}
       FERNET_KEY: "${FERNET_KEY:-}"
@@ -116,6 +129,7 @@ services:
     <<: *uygulama
     command: ["python", "-m", "dermaai.cli", "worker"]
     environment:
+      <<: *yonetisim
       DERMAAI_ENV: production
       DATABASE_URL: ${DERMAAI_WORKER_DATABASE_URL:?DERMAAI_WORKER_DATABASE_URL gerekli}
       FERNET_KEY: "${FERNET_KEY:-}"
@@ -132,7 +146,7 @@ services:
       DAILY_UPDATE_HOUR: "${DAILY_UPDATE_HOUR:-6}"
       DERMAAI_WEEKLY_REPORTS_ENABLED: "${DERMAAI_WEEKLY_REPORTS_ENABLED:-false}"
       RAW_DATA_DIR: /app/data/raw
-    volumes: [rawdata:/app/data/raw]
+    volumes: [rawdata:/app/data/raw, yonetisim:/app/data/yonetisim]
     healthcheck:
       disable: true
     depends_on:
@@ -157,3 +171,4 @@ volumes:
   redisdata:
   pgdata:
   rawdata:
+  yonetisim:

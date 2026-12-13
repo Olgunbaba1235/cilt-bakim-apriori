@@ -16,8 +16,10 @@ from dermaai.db.models import PazarAktarimKaydi, PazarFiyatGecmisi, PazarTeklifi
 from dermaai.services import motor_aktarim as ma
 from dermaai.services import pazar_teklif as pt
 
+from .conftest import YONETISIM
+
 ORNEK = Path(__file__).parent / "fixtures" / "motor" / "tur_ornek"
-IZINLI = {"DERMAAI_SCRAPE_LIVE": "true", "DERMAAI_SCRAPE_TRENDYOL_ETKIN": "true", "DERMAAI_SCRAPE_TRENDYOL_IZIN_REFERANSI": "TEST-REF"}
+IZINLI = {"DERMAAI_SCRAPE_LIVE": "true", "DERMAAI_SCRAPE_TRENDYOL_ETKIN": "true", "DERMAAI_SCRAPE_TRENDYOL_IZIN_REFERANSI": "TEST-REF", **YONETISIM}
 
 
 def satirlar() -> list[dict]:

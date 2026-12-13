@@ -13,6 +13,7 @@ from collections import defaultdict
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
+from .. import governance
 from ..db.models import PazarFiyatGecmisi, PazarTeklifi
 from . import pazar_teklif as pt
 
@@ -23,7 +24,9 @@ def _kaynak(t: PazarTeklifi) -> str:
 
 def _modda(t: PazarTeklifi, mod: str) -> bool:
     sentetik = _kaynak(t) == "synthetic"
-    return sentetik if mod == "demo" else not sentetik
+    if mod == "demo":
+        return sentetik
+    return not sentetik and governance.karar("trendyol_web", "ticari_gosterim")[0]   # durdurulan kaynağın teklifleri gösterilmez
 
 
 def _teklifler(s: Session, mod: str, platform: str = "trendyol") -> list[PazarTeklifi]:

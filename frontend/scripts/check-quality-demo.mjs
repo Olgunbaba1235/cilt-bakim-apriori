@@ -10,7 +10,7 @@ assert.equal((await fetch(origin + "/api/session/ortam").then((r) => r.json())).
 assert.equal((await fetch(origin + "/api/hazir").then((r) => r.json())).sema_surumu, "0016");
 const browser = await chromium.launch({ executablePath: process.env.DERMAAI_CHROMIUM || undefined });
 const routes = ["/", "/kategoriler", "/rakipler", "/urunler", "/fiyat-takibi", "/firsatlar", "/satis",
-  "/aksiyonlar", "/fiyat-kar", "/yorum-analizi", "/makine-ogrenmesi", "/danisman", "/teklifler", "/veri-toplama", "/veri-isleme", "/gorsellestirme", "/raporlar", "/hesap", "/yonetim"];
+  "/aksiyonlar", "/fiyat-kar", "/yorum-analizi", "/makine-ogrenmesi", "/danisman", "/teklifler", "/icerik-kutuphanesi", "/kaynaklar", "/veri-toplama", "/veri-isleme", "/gorsellestirme", "/raporlar", "/hesap", "/yonetim"];
 try {
   const page = await browser.newPage({ viewport: { width: 390, height: 844 }, ignoreHTTPSErrors: true });
   page.setDefaultTimeout(12000);

@@ -3,7 +3,22 @@
 from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
-from ..db.models import GuvenlikOlayi, KimlikOturumu, Organizasyon, SATICI_TARAMA_KAYNAKLARI, Tarama, VeriTalebi, simdi
+from ..db.models import (AksiyonKaydi, AksiyonOlayi, DestekKaydi, GuvenlikOlayi, HaftalikRapor, KimlikOturumu, Organizasyon, PazarApiEslesmesi,
+                         SATICI_TARAMA_KAYNAKLARI, SaticiBaglantisi, SaticiHarcamasi, SaticiMaliyeti, SaticiSiparisSatiri, SaticiUrunAnlik,
+                         Tarama, VeriTalebi, simdi)
+
+# Müşterinin yüklediği veya onun için üretilen kayıtlar. Parola özeti, oturum ve API anahtarı alanları dışa aktarılmaz.
+_MUSTERI_TABLOLARI = (SaticiMaliyeti, SaticiSiparisSatiri, SaticiUrunAnlik, SaticiHarcamasi, PazarApiEslesmesi, AksiyonKaydi, AksiyonOlayi,
+                      HaftalikRapor, DestekKaydi)
+
+
+def musteri_verisi(s: Session, organizasyon_id: int) -> dict:
+    sonuc = {m.__tablename__: [{c.name: getattr(r, c.key) for c in m.__table__.columns if c.name != "organizasyon_id"}
+                               for r in s.scalars(select(m).where(m.organizasyon_id == organizasyon_id))]
+             for m in _MUSTERI_TABLOLARI}
+    sonuc["seller_connections"] = [{"satici_id": b.satici_id, "son_senkron": b.son_senkron, "olusturma": b.olusturma} for b in
+                                   s.scalars(select(SaticiBaglantisi).where(SaticiBaglantisi.organizasyon_id == organizasyon_id))]
+    return sonuc
 
 
 def kurulus_sil(s: Session, talep_id: int, organizasyon_id: int):

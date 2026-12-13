@@ -11,7 +11,7 @@ COPY alembic/ alembic/
 COPY alembic.ini .
 COPY .streamlit/config.toml .streamlit/config.toml
 COPY data/legacy/ data/legacy/
-RUN useradd --create-home --uid 10001 dermaai && mkdir -p /app/data/raw /kilit && chown dermaai /app/data/raw /kilit
+RUN useradd --create-home --uid 10001 dermaai && mkdir -p /app/data/raw /app/data/yonetisim /kilit && chown dermaai /app/data/raw /app/data/yonetisim /kilit
 USER dermaai
 EXPOSE 8000 8501
 HEALTHCHECK --interval=15s --timeout=5s --retries=5 \

@@ -66,9 +66,7 @@ try {
   await route("/makine-ogrenmesi", "Makine öğrenmesi");
   await page.getByRole("button", { name: "Modelleri çalıştır" }).click();
   await page.getByRole("heading", { name: "Model doğrulaması" }).waitFor({ timeout: 45_000 });
-  await page.getByText("Metrikler ve taban model karşılaştırması", { exact: true }).click();
   await page.getByText("Taban (ortalama)", { exact: true }).waitFor();
-  await page.getByText("Ürün özellikleri, benzer gruplar ve fiyat sapmaları", { exact: true }).click();
   await page.getByText("Küme kalitesi", { exact: true }).click();
   await page.getByRole("columnheader", { name: "Davies–Bouldin" }).waitFor();
 

@@ -49,7 +49,18 @@ def test_oturum_ve_disari_aktarim_izolasyonu(api):
     sahip_oturum = api.get("/auth/oturumlar", headers=aa).json()[0]["id"]
     assert api.delete(f"/auth/oturumlar/{sahip_oturum}", headers=bb).status_code == 404
     assert api.post("/takip", headers=aa, json={"tur": "marka", "referans": "A-özel takip"}).status_code == 201
+    from dermaai.db import session as dbs
+    from dermaai.db.models import Kullanici, SaticiBaglantisi, SaticiMaliyeti
+    with dbs.oturum() as s:
+        org = {u.eposta: u.organizasyon_id for u in s.query(Kullanici)}
+        for ad, barkod in (("a", "A-BARKOD"), ("b", "B-BARKOD")):
+            s.add(SaticiMaliyeti(organizasyon_id=org[f"tenant-{ad}@example.invalid"], barkod=barkod, maliyet=12.5))
+        s.add(SaticiBaglantisi(organizasyon_id=org["tenant-b@example.invalid"], satici_id="B-SATICI", api_anahtari_sifreli="GIZLI-ANAHTAR",
+                               api_sirri_sifreli="GIZLI-SIR"))
+        s.commit()
     response = api.get("/hesap/veri-disa-aktar", headers=bb)
+    assert "B-BARKOD" in response.text and "A-BARKOD" not in response.text        # müşterinin yüklediği veri, yalnız kendisininki
+    assert "B-SATICI" in response.text and "GIZLI" not in response.text           # API anahtarı dışa aktarılmaz
     assert response.status_code == 200 and response.headers["cache-control"] == "no-store"
     assert "A-özel takip" not in response.text and "tenant-a" not in response.text
     assert api.post("/hesap/silme-talebi", headers=bb, json={"onay": "yanlis"}).status_code == 422

@@ -29,6 +29,7 @@ from sqlalchemy import func, select, text
 from sqlalchemy.orm import Session
 
 from ..db.models import PazarAktarimKaydi, PazarTeklifi
+from .. import governance
 from ..scraping.izin import izin_durumu
 from ..scraping.model import UrunGozlemi, gtin_gecerli, indirim, kalite_skoru
 from . import pazar_teklif as pt
@@ -271,6 +272,9 @@ def aktar(s: Session, satirlar: list[dict], *, kaynak: str, tur_id: str, ozet: s
     """Doğrulanmış satırları yazar. Oturum/transaction sorumluluğu çağırandadır. Aynı tur ya da aynı içerik ikinci kez işlenmez."""
     _izin_kontrol(kaynak, env, sentetik_izinli)
     dogrula(satirlar, kaynak)
+    if kaynak != "synthetic":                      # izin kapsamı dışındaki alanlar veritabanına hiç yazılmaz
+        alanlar = governance.izinli_alanlar(PLATFORM, env)
+        satirlar = [governance.alan_suz_satir(r, alanlar) for r in satirlar]
     if s.get_bind().dialect.name == "postgresql":            # eşzamanlı iki aktarıcı sıraya girer; defter denetimi yarışsız olur
         s.execute(text("SELECT pg_advisory_xact_lock(hashtext('dermaai.motor_aktarim'))"))
     ayni_tur = select(PazarAktarimKaydi).where(PazarAktarimKaydi.platform == PLATFORM, PazarAktarimKaydi.kaynak_etiketi == kaynak)

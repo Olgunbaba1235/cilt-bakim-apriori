@@ -17,3 +17,6 @@ frontend/dist
 **/*.key
 *.log
 .streamlit/secrets.toml
+
+data/acik_lisans
+data/kaynak_durumu.json

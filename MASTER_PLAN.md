@@ -15,6 +15,10 @@
 Kozmetik ve kişisel bakım için satış ve kârlılık odaklı B2B SaaS. İlke: **Maximum Intelligence, Minimum Complexity, Maximum Commercial Value.**
 Ürün/deneyim standardı [PRODUCT_VISION.md](PRODUCT_VISION.md), faz kapsamı [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md), canlı durum [HANDOFF.md](HANDOFF.md), kalan işler [TASK_QUEUE.md](TASK_QUEUE.md), dış bağımlılıklar [BLOCKERS.md](BLOCKERS.md), rakip araştırması [COMPETITIVE_ANALYSIS.md](COMPETITIVE_ANALYSIS.md).
 
+## V3 stratejisi (13 Aralık 2026)
+
+Ana pazar kaynağı Trendyol; bağımsız motor korunur. Her veri akışı kaynak kaydından geçer (belirsizse kapalı). Satıcı mağazası zorunlu değildir; hakkı olmayan analizler silinmez, veri gelene kadar kapalı/boş durumda kalır. Kanıt: `docs/CODEX_DENETIM_V3.md`, `docs/KAYNAK_ARASTIRMASI.md`.
+
 ## Değişmez kurallar
 Gerçek satış, tahmin, demo ve pazar gözlemi ayrı etiketlenir. Eksik maliyet sıfır sayılmaz. Veri yoksa sonuç uydurulmaz. Tenant izolasyonu (RLS) ve plan yetkileri korunur. Yetkisiz veri toplama, ücretli servis, ana veritabanına migration, AjanFlow'a müdahale, push/merge/force-push ve onaysız üretim yayını yok.
 

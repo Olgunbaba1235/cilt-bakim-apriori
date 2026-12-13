@@ -1,3 +1,12 @@
+# Oturum 17 — V3 (13 Aralık 2026)
+
+- [x] Güvenli yerel checkpoint (iki depo) · [x] kaynak kaydı + fail-closed kapı · [x] yardımcı kaynak araştırması · [x] Open Beauty Facts gerçek veri entegrasyonu · [x] kaynak/kapsam satırı ve iki yeni sayfa · [x] özellik bayrakları · [x] durdurma (motor ve kayıtlı raporlar dahil) · [x] KVKK dışa aktarım tamamlandı · [x] PostgreSQL/Redis/tarayıcı/güvenlik testleri · [x] Codex denetim notu
+- [ ] Docker imajını yeniden derleyip `yonetisim` birimini kapsayıcıda sına (derleme yetkisi gerekir)
+- [ ] `check-commercial-demo`, `check-motor-catalog-journey` · [ ] `frontend/run-demo-api.ps1` güncelle ya da kaldır · [ ] gitleaks
+- [ ] İçerik kütüphanesi barkodu ↔ katalog ürünü eşlemesi (katalogda barkod yok; motor/satıcı barkodu gelince)
+- [B] CosIng/Safety Gate lisans teyidi · [B] Trendyol yazılı izin ve API koşulları · [B] gerçek Trendyol verisiyle uçtan uca
+
+
 # Oturum 16d — gün sonu (13 Aralık 2026): sıradaki işler
 - [x] 1) Demo ortamı 5174/18002 açıldı (15461 `dermaai_qa`, 0016); katalog + grafik + kategori + ML tarayıcıda doğrulandı (16e)
 - [ ] 1b) `frontend/run-demo-api.ps1` eski (Docker `dermaai_demo` 0005): güncelle ya da kaldır

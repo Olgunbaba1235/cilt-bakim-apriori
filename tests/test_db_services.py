@@ -12,7 +12,7 @@ from dermaai.collectors import trendyol_public as tp  # noqa: E402
 from dermaai.config import Ayarlar  # noqa: E402
 from dermaai.services import accounts, analysis, collection, commercial, dataset, ingestion, plans  # noqa: E402
 
-from .conftest import ESKI, plana_gecir, props_html  # noqa: E402
+from .conftest import ESKI, YONETISIM, plana_gecir, props_html  # noqa: E402
 from .test_collectors import SahteOturum, Yanit  # noqa: E402
 
 pytestmark = pytest.mark.entegrasyon
@@ -123,7 +123,9 @@ def test_kamu_toplama_varsayilan_kapali(db_ortami):
         collection.kamu_taramasi(s, Ayarlar(kamu_toplama_acik=False))
 
 
-def test_kamu_taramasi_uctan_uca_sahte_http(db_ortami, robots_metni, ham_kayitlar, tmp_path):
+def test_kamu_taramasi_uctan_uca_sahte_http(db_ortami, robots_metni, ham_kayitlar, tmp_path, monkeypatch):
+    for ad, deger in {"DERMAAI_SCRAPE_LIVE": "true", "DERMAAI_SCRAPE_TRENDYOL_ETKIN": "true", "DERMAAI_SCRAPE_TRENDYOL_IZIN_REFERANSI": "TEST", **YONETISIM}.items():
+        monkeypatch.setenv(ad, deger)
     urunler = [k["urun"] for k in ham_kayitlar[:36]]
 
     class Oturum(SahteOturum):
