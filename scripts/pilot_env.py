@@ -45,15 +45,43 @@ def _sirlar() -> dict:
 
 
 def _ortam():
+    for ad in [a for a in os.environ if a.startswith(("DERMAAI_", "TRENDYOL_PUBLIC_"))]:
+        del os.environ[ad]
     for k, v in _env_local().items():
-        os.environ.setdefault(k, v)
+        os.environ[k] = v
     s = _sirlar()
-    os.environ.update(DATABASE_URL=f"sqlite:///{DB.as_posix()}", DERMAAI_ENV="development", SECRET_KEY=s["SECRET_KEY"], FERNET_KEY=s["FERNET_KEY"],
-                      SCAN_MIN_PRODUCTS=os.environ.get("SCAN_MIN_PRODUCTS", "100"))
+    os.environ.update(
+        DATABASE_URL=f"sqlite:///{DB.as_posix()}",
+        DERMAAI_ENV="development",
+        SECRET_KEY=s["SECRET_KEY"],
+        FERNET_KEY=s["FERNET_KEY"],
+        SCAN_MIN_PRODUCTS=os.environ.get("SCAN_MIN_PRODUCTS", "100"),
+        TRENDYOL_PUBLIC_COLLECTION_ENABLED="false",
+        DERMAAI_FILE_IMPORT_MODE="kapali",
+    )
+    os.environ.setdefault("DERMAAI_MOTOR_AUTOSYNC", "false")
     os.environ.pop("DERMAAI_MARKET_API_CUSTOMER_SOURCES", None)
     # Gerçek şirket verisi dış yapay zekâ sağlayıcısına GİTMEZ: harici model kapalı, anahtar ortamdan kaldırılır.
     os.environ["DERMAAI_EXTERNAL_AI_ENABLED"] = "false"
     os.environ.pop("ANTHROPIC_API_KEY", None)
+
+
+def _sema_dogrula() -> str:
+    """Var olan pilot veritabanının güncel şema başında olduğunu doğrular; otomatik göç uygulamaz."""
+    from alembic.script import ScriptDirectory
+    from sqlalchemy import create_engine, text
+    bas = ScriptDirectory(str(KOK / "alembic")).get_current_head()
+    e = create_engine(f"sqlite:///{DB.as_posix()}")
+    try:
+        with e.connect() as c:
+            surum = c.execute(text("SELECT version_num FROM alembic_version")).scalar()
+    except Exception as exc:
+        raise SystemExit(f"Pilot veritabanında alembic_version okunamadı (göç uygulanmadı): {exc}") from exc
+    finally:
+        e.dispose()
+    if surum != bas:
+        raise SystemExit(f"Pilot veritabanı şeması {surum}, kod {bas} bekliyor. Göç uygulanmadı.")
+    return str(surum)
 
 
 def durum() -> dict:
@@ -132,11 +160,21 @@ def main():
     from dermaai.db import session as dbs
     from dermaai.db.models import Kullanici
     if komut == "serve":
+        yalniz_dogrula = "--check" in sys.argv[2:]
+        port_arg = [a for a in sys.argv[2:] if not a.startswith("-")]
+        port = int(port_arg[0]) if port_arg else 18020
+        if DB.exists():
+            surum = _sema_dogrula()
+            if yalniz_dogrula:
+                print(f"Pilot veritabanı güncel şemada: {surum} ({DB.name})")
+                return
+        else:
+            if yalniz_dogrula:
+                raise SystemExit(f"Pilot veritabanı henüz yok: {DB}")
+            dbs.tablolari_olustur()
         import uvicorn
         from dermaai.api.main import app
-        if not DB.exists():
-            dbs.tablolari_olustur()
-        uvicorn.run(app, host="127.0.0.1", port=int(sys.argv[2]) if len(sys.argv) > 2 else 18020, log_level="warning")
+        uvicorn.run(app, host="127.0.0.1", port=port, log_level="warning")
     elif komut == "account":
         from dermaai.services import accounts
         sifre = os.environ.get("DERMAAI_INITIAL_PASSWORD") or getpass.getpass("Parola (en az 10 karakter): ")

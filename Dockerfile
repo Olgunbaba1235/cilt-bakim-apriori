@@ -1,10 +1,12 @@
 FROM python:3.12-slim
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1
 WORKDIR /app
+RUN apt-get update && apt-get upgrade -y --no-install-recommends && rm -rf /var/lib/apt/lists/*
 COPY requirements.txt .
 RUN --mount=type=cache,target=/root/.cache/pip \
-    python -m pip install --retries 10 --timeout 60 "pip>=26.2,<27" && \
-    python -m pip install --retries 10 --resume-retries 10 --timeout 60 -r requirements.txt
+    python -m pip install --retries 10 --timeout 60 "pip>=26.2,<27" "setuptools>=78.1.1" && \
+    python -m pip install --retries 10 --resume-retries 10 --timeout 60 -r requirements.txt && \
+    python -m pip uninstall -y pip
 ENV PIP_NO_CACHE_DIR=1
 COPY dermaai/ dermaai/
 COPY alembic/ alembic/

@@ -67,6 +67,7 @@ docker compose -p dermaai exec api python -m dermaai.cli acik-veri-aktar /tmp/ob
 
 ## Sınırlar
 
-- **13 Aralık 2026: bu betikler henüz uçtan uca çalıştırılmadı.** Ubuntu 24.04 kapsayıcısındaki ilk kurulum denemesi, geliştirme makinesinde bellek azaldığı için imaj derlemesi sırasında durduruldu. Yalnız sözdizimi, ShellCheck ve birleşik Compose yapılandırması denetlendi. Gerçek VPS, gerçek alan adı/sertifika ve `--docker-kur` yolu da sınanmadı.
+- **18 Aralık 2026 doğrulama kapsamı:** `kur.sh`, ortak Caddy (`edge-proxy`) + ikinci uygulama ağ izolasyonu, kaynak limitleri, gerçek istemci IP aktarımı, ODbL indirme/durdurma, `yedekle.sh`, `guncelle.sh` (başarılı yükseltme, bozuk derlemede kesintisiz ret, sağlıksız açılışta otomatik geri alma) ve `geri-don.sh` (bozuk yedek reddi, önceki sürüme dönüş, önceki veritabanını `dermaai_onceki_*` olarak koruyarak yedek yükleme) Ubuntu 24.04 test kapsayıcısında uçtan uca sınandı ve geçti.
+- **Henüz gerçek ortamda sınanmayanlar:** Gerçek uzak VPS sunucusu, gerçek alan adı DNS A kaydı, Let's Encrypt sertifika alımı, `ufw` yapılandırması ve `--docker-kur` yolu (gerçek üretim kurulumunda ilk kez doğrulanır).
 - Başlangıçta platform yöneticisi yoktur (`PLATFORM_ADMIN_USER_IDS`); SMTP, ödeme ve dış yapay zekâ kapalıdır.
 - Hukuki uygunluk garantisi verilmez; bkz. `docs/KAYNAK_ARASTIRMASI.md`.

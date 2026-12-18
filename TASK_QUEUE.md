@@ -1,8 +1,21 @@
+# Oturum 19 — Final Release Gate (18 Aralık 2026, Antigravity)
+
+- [x] Sertleştirilmiş Docker imajları (`dermaai-app:local`, `dermaai-motor-app:local`, `dermaai-motor-react:local`, `dermaai-motor:local`) yeniden derlendi; karantina verisi (`data/legacy`, `arsiv`) yok; sağlık kontrolleri geçti; Trivy düzeltilebilir HIGH/CRITICAL = **0**, gizli = **0** (11 benzersiz düzeltmesiz Debian 13 HIGH CVE envanteri `FINAL_RELEASE_REPORT.md`'de).
+- [x] Ubuntu 24.04 VPS kurulumu (`kur.sh`), ortak Caddy + ikinci uygulama ağ izolasyonu, kaynak limitleri, gerçek istemci IP, ODbL indirme/durdurma, `yedekle.sh`, `guncelle.sh` (yükseltme + bozuk derleme reddi + sağlıksız otomatik geri alma) ve `geri-don.sh` (bozuk yedek reddi + sürüm dönüşü + `dermaai_onceki_*` koruyarak yedek yükleme) uçtan uca doğrulandı.
+- [x] Docker içi yönetişim (`yonetisim` birimi izinleri, `kaynak-durdur trendyol_web` → `motor.STOP`, `ENGINE_EXTERNAL_STOP`, `kaynak-ac` sonrası kendiliğinden başlamama, `motor-durdurma-kaldir`, React geçidi ODbL) doğrulandı.
+- [x] PostgreSQL 16 + Redis 7.4 tam paketi (**482/482**: 480 + `test_postgres.py` + `qa_demo_env security-final`), `check_native_postgres` (0016, 100k p95 2,3 ms, soğuk geri yükleme), `check_redis_recovery`, son yama SQLite `pytest` (479/4) ve motor kapsayıcı içi **57/57** testi geçti.
+- [x] Kalan tarayıcı testleri (`check-motor-catalog-journey.mjs`, `check-commercial-demo.mjs` — 7 gün üstü karantina arşivi dürüst boş durum düzeltmesiyle) 1440/390 px, axe, 0 hata ile geçti.
+- [x] Güvenlik denetimleri: Gitleaks iki repo (0), `pip-audit` iki repo (0), `npm audit` (0), Trivy (0 düzeltilebilir HIGH/CRITICAL).
+- [x] Pilot & demo başlatma betikleri güncellendi (`frontend/run-pilot-api.ps1`, `scripts/pilot_env.py`, `frontend/run-demo-api.ps1`, `scripts/qa_demo_env.py`) ve `-CheckOnly` + birim testle doğrulandı.
+- [x] Nihai belgeler (`FINAL_RELEASE_REPORT.md`, `OWNER_ACTIONS.md`, `HANDOFF.md`, `TASK_QUEUE.md`, `BLOCKERS.md`, `MASTER_PLAN.md`, `docs/VPS_KURULUM.md`) ve iki repo yerel Git checkpoint'i.
+- [B] Harici/sahip eylemleri (`OWNER_ACTIONS.md`, `BLOCKERS.md`): gerçek VPS/DNS/Let's Encrypt kurulumu, pilot müşteri & hukuki belgeler, Trendyol yazılı izin ve API koşulları, canlı ödeme/harici denetim/manuel ekran okuyucu.
+
+
 # Oturum 17 — V3 (13 Aralık 2026)
 
 - [x] Güvenli yerel checkpoint (iki depo) · [x] kaynak kaydı + fail-closed kapı · [x] yardımcı kaynak araştırması · [x] Open Beauty Facts gerçek veri entegrasyonu · [x] kaynak/kapsam satırı ve iki yeni sayfa · [x] özellik bayrakları · [x] durdurma (motor ve kayıtlı raporlar dahil) · [x] KVKK dışa aktarım tamamlandı · [x] PostgreSQL/Redis/tarayıcı/güvenlik testleri · [x] Codex denetim notu
-- [ ] Docker imajını yeniden derleyip `yonetisim` birimini kapsayıcıda sına (derleme yetkisi gerekir)
-- [ ] `check-commercial-demo`, `check-motor-catalog-journey` · [ ] `frontend/run-demo-api.ps1` güncelle ya da kaldır · [ ] gitleaks
+- [x] Docker imajını yeniden derleyip `yonetisim` birimini kapsayıcıda sına (Oturum 19)
+- [x] `check-commercial-demo`, `check-motor-catalog-journey` (Oturum 19) · [x] `frontend/run-demo-api.ps1` güncelle (Oturum 18–19) · [x] gitleaks (Oturum 18–19)
 - [ ] İçerik kütüphanesi barkodu ↔ katalog ürünü eşlemesi (katalogda barkod yok; motor/satıcı barkodu gelince)
 - [B] CosIng/Safety Gate lisans teyidi · [B] Trendyol yazılı izin ve API koşulları · [B] gerçek Trendyol verisiyle uçtan uca
 

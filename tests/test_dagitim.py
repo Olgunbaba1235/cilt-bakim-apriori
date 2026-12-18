@@ -70,3 +70,27 @@ def test_konteyner_durdurma_isareti_ayri_komutla_kaldirilir(tmp_path, monkeypatc
     assert isaret.is_file() and governance.karar("trendyol_web", "ticari_gosterim")[0]     # motor kendiliğinden başlamaz
     cli.main(["motor-durdurma-kaldir"])
     assert not isaret.exists()
+
+
+def test_imaj_sertlestirme_ve_pilot_demo_baslatma_betikleri(tmp_path, monkeypatch):
+    from scripts import pilot_env
+    assert "setuptools>=78.1.1" in _oku("Dockerfile") and "apt-get upgrade" in _oku("Dockerfile") and "pip uninstall -y pip" in _oku("Dockerfile")
+    web_df = _oku("frontend/Dockerfile")
+    assert "apk upgrade --no-cache" in web_df and "/usr/local/lib/node_modules/npm" in web_df
+    for ps in ("frontend/run-demo-api.ps1", "frontend/run-pilot-api.ps1"):
+        metin = _oku(ps)
+        assert "-CheckOnly" in metin and "alembic upgrade" not in metin
+    monkeypatch.setattr(pilot_env, "PILOT", tmp_path)
+    monkeypatch.setattr(pilot_env, "DB", tmp_path / "pilot.db")
+    monkeypatch.setattr(pilot_env, "SIRLAR", tmp_path / "secrets.json")
+    monkeypatch.setattr(pilot_env, "ENV_LOCAL", tmp_path / ".env.local")
+    monkeypatch.setenv("TRENDYOL_PUBLIC_COLLECTION_ENABLED", "true")
+    monkeypatch.setenv("DERMAAI_EXTERNAL_AI_ENABLED", "true")
+    monkeypatch.setenv("DERMAAI_FILE_IMPORT_MODE", "demo")
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "sk-test-should-clear")
+    pilot_env._ortam()
+    import os
+    assert os.environ["TRENDYOL_PUBLIC_COLLECTION_ENABLED"] == "false"
+    assert os.environ["DERMAAI_EXTERNAL_AI_ENABLED"] == "false"
+    assert os.environ["DERMAAI_FILE_IMPORT_MODE"] == "kapali"
+    assert "ANTHROPIC_API_KEY" not in os.environ

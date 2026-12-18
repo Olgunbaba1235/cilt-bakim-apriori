@@ -1,3 +1,6 @@
+> **Oturum 19 — Final Release Gate (18 Aralık 2026):** Tüm kalan teknik eksikler kapatıldı. Sertleştirilmiş Docker imajları (Trivy düzeltilebilir HIGH/CRITICAL = 0, karantina verisi yok), Ubuntu 24.04 VPS + ortak Caddy + yaşam döngüsü betikleri (`kur`/`guncelle`/`yedekle`/`geri-don`), Docker içi yönetişim ve `ENGINE_EXTERNAL_STOP`, PostgreSQL 16 + Redis 7.4 tam test paketi (482/482 + `check_native_postgres` + `check_redis_recovery`), motor 57/57, tüm tarayıcı testleri (`check-motor-catalog-journey` + `check-commercial-demo` dahil 11/11), pilot/demo başlatma betikleri ve güvenlik taramaları (`gitleaks`, `pip-audit`, `npm audit`, Trivy) tamamlandı. Kalan maddeler yalnız dış bağımlılık ve ürün sahibi eylemleridir (`FINAL_RELEASE_REPORT.md`, `OWNER_ACTIONS.md`, `BLOCKERS.md`).
+
+
 > **Oturum 15d:** kardeş varyantlar, ratingCount'suz fırsat davranışı, alternatif hedonik regresyon (ilgi hedefi korunur) ve Streamlit CSV paritesi tamam. Kalan işlerin tümü gerçek veri / ana DB / ürün kararı gerektirir (BLOCKERS.md).
 
 

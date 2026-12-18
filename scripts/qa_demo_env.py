@@ -114,15 +114,21 @@ def serve(klasor: Path, port: int | None, yalniz_dogrula: bool = False) -> None:
     if not (klasor / "creds.json").is_file() or not (klasor / "data").is_dir():
         raise SystemExit(f"{klasor} bir demo kümesi değil. Yeni küme: python -m scripts.qa_demo_env start")
     k = json.loads((klasor / "creds.json").read_text())
+    baslatti = False
     if not _dinliyor(k["pg_port"]):
         subprocess.run([Path(k["pg_bin"]) / "pg_ctl", "-D", klasor / "data", "-w", "-l", klasor / "postgres.log",
                         "-o", f"-h 127.0.0.1 -p {k['pg_port']}", "start"], check=True, stdout=subprocess.DEVNULL)
+        baslatti = True
     url = f"postgresql+psycopg://qa_demo:{k['parola']}@127.0.0.1:{k['pg_port']}/dermaai_qa"
-    dogrula(url)
-    port = port or k["api_port"]
-    if yalniz_dogrula:
-        print(f"Demo kümesi güncel şemada: {klasor.name}")
-        return
+    try:
+        dogrula(url)
+        port = port or k["api_port"]
+        if yalniz_dogrula:
+            print(f"Demo kümesi güncel şemada: {klasor.name}")
+            return
+    finally:
+        if yalniz_dogrula and baslatti:
+            subprocess.run([Path(k["pg_bin"]) / "pg_ctl", "-D", klasor / "data", "-m", "fast", "-w", "stop"], capture_output=True)
     if _dinliyor(port):
         raise SystemExit(f"{port} portu dolu; demo API zaten çalışıyor olabilir.")
     for ad in [a for a in os.environ if a.startswith("DERMAAI_")]:      # kabuktan gelen ayarlar demoya sızmaz

@@ -80,12 +80,12 @@ Bu işler yerelde güvenle tamamlanamaz; tamamlandı sayılmaz. Her satır: ne g
 
 - **B-CX5 güncelleme (Oturum 15d):** Motor v1 (`parse_catalog.py`) ratingCount üretmez, yalnız reviewCount. Köprü isteğe bağlı `degerlendirme_sayisi` alanını destekler. Çözüm için motor sözleşmesine gerçek ratingCount kaynağı eklenmeli (Codex/motor sahibi) veya izinli ikincil kaynak sağlanmalı. O zamana dek: ilgi regresyonu ve fırsat skoru sınırlı; hedonik fiyat modeli alternatif olarak çalışır.
 - **B-CX8 (Oturum 15d) Teklif `source` sütunu:** kaynak (`synthetic`/`authorized_live`) bugün `__motor` meta verisinde; ayrı sütun şema göçü gerektirir → ana DB onayı olmadan yapılmaz.
-- **B-CX8 (13 Aralık 2026, güncellendi):** Ana Docker yolu `scripts/motor_docker.ps1`. Açık: (1) Windows–kapsayıcı dışlaması yalnız başlangıç denetimi; (2) üretim modunda sentetik reddedildiği ve canlı izin olmadığı için yığında veri kaynağı yok; (3) zamanlanmış yedek/geri yükleme provası, motor sağlık denetimi, yeniden başlatma sonrası otomatik açılış, React hizmeti (TLS) yok; (4) yığın ana veritabanından ayrı — birleştirmek 0016 kararı gerektirir (B14); (5) pilot paneli Windows motor klasörünü okur, Docker birimini değil.
+- **B-CX8 (18 Aralık 2026, güncellendi):** Ana Docker yolu `scripts/motor_docker.ps1`. Ortak kalp-atışlı kilit (`lease.N`), motor healthcheck, zamanlı yedek/geri yükleme, Docker React geçidi ve `ENGINE_EXTERNAL_STOP` (`/yonetisim/motor.STOP`) doğrulandı. Kalan dış/ürün sınırları: (1) üretim modunda sentetik reddedildiği ve canlı izin olmadığı için yığında gerçek pazar veri kaynağı yok (B-CX1/B-V3-1); (2) yığın eski yerel ana veritabanından ayrı — birleştirmek 0016 onayı gerektirir (B14); (3) pilot paneli Windows motor klasörünü okur, Docker birimini değil; (4) gerçek makine/Docker yeniden başlatmasında otomatik açılış görevi yalnızca kullanıcı makinesinde teyit edilir.
 
-## V3 (13 Aralık 2026)
+## V3 (13–18 Aralık 2026)
 
 - **B-V3-1 Trendyol:** Satıcı API kullanım koşulları bulunamadı; web için yazılı izin yok. Gereken: Trendyol'dan yazılı koşul/izin (kullanıcı). Gerçek pazar verisiyle uçtan uca sınama bu yüzden yapılamadı.
 - **B-V3-2 CosIng ve AB Safety Gate:** uygulama/veri seti lisansı doğrulanamadı → kapalı. Gereken: hukuk görüşü veya yazılı teyit.
 - **B-V3-3 Türkiye kapsamı:** Open Beauty Facts'te `869` barkodlu 414 ürün. Türkiye içerik verisi için üretici/distribütör lisansı gerekir.
-- **B-V3-4 Eski 864 ürün** `data/legacy/` altında Git geçmişinde ve Docker imajında duruyor. Karantinada; kaldırılması veri silme/geçmiş yazımı gerektirir → kullanıcı kararı.
+- **B-V3-4 Eski 864 ürün:** Üretim Docker imajlarından (`dermaai-app:local`, `dermaai-motor-app:local`, `dermaai-motor-react:local`, `dermaai-web:*`) ve sürüm paketinden (`dist/dermaai-*.tar.gz`) **çıkarıldı ve doğrulandı**. Yalnız yerel depoda (`data/legacy/`) karantinada ve Git geçmişinde duruyor; geçmişten silme kullanıcı kararı gerektirir.
 - **B-V3-5** ODbL ve saklama soruları için hukuk görüşü (`docs/KAYNAK_ARASTIRMASI.md`).

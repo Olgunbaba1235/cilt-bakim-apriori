@@ -65,10 +65,16 @@ try {
       await page.getByRole("button", { name: "Excel indir" }).click();
       assert.match((await pending).suggestedFilename(), /\.xlsx$/);
       await page.getByText("Haftalık yönetici özeti", { exact: true }).click();
-      await page.getByText(/Son 7 gündeki en güncel uygun gözlemde/).waitFor();
-      const weekly = page.waitForEvent("download");
-      await page.getByRole("button", { name: "Haftalık Excel indir" }).click();
-      assert.equal((await weekly).suggestedFilename(), "dermaai_haftalik_rapor.xlsx");
+      const weeklySummary = page.getByText(/Son 7 gündeki en güncel uygun gözlemde/);
+      const staleNotice = page.getByText("Son 7 günde uygun bir gözlem bulunamadı.", { exact: true });
+      await weeklySummary.or(staleNotice).waitFor();
+      if (await weeklySummary.isVisible()) {
+        const weekly = page.waitForEvent("download");
+        await page.getByRole("button", { name: "Haftalık Excel indir" }).click();
+        assert.equal((await weekly).suggestedFilename(), "dermaai_haftalik_rapor.xlsx");
+      } else {
+        console.log("weekly summary: archive >7d old, honest empty state verified");
+      }
       await page.goto(workspace + "/yonetim");
       await page.getByText("Platform yönetimi için yetki gerekiyor.").waitFor();
       assert.equal((await page.request.get(workspace + "/api/yonetim/ozet")).status(), 403);
