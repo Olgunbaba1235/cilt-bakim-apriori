@@ -1,0 +1,1 @@
+Eski akademik sürümün değişmeden saklanan kaynakları. Yürütme ve test keşfini önlemek için kod dosyalarına .txt uzantısı eklendi. Mevcut veri, rapor ve paket dosyaları yerlerinde korundu. Yeni araştırma yalnız Trendyol kapsamındadır.

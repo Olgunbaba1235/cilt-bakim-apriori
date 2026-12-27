@@ -83,13 +83,15 @@ sayfalar = [
     st.Page(hesap.raporlar, title="Raporlar", icon=":material/description:", url_path="raporlar"),
     st.Page(hesap.hesap_ayarlari, title="Hesap ayarları", icon=":material/settings:", url_path="hesap"),
 ]
-with st.sidebar:
-    st.markdown("### ◆ DermaAI")
-    st.radio("Veri", ["gercek", "demo"], key="veri_modu", horizontal=True,
-             format_func={"gercek": "Gerçek veri", "demo": "Demo veri"}.get,
-             help="Gerçek: yetkili kaynaklardan gelen ticari veri. Demo: karantinadaki örnek veri; ticari karar için kullanılmaz.")
 nav = st.navigation(sayfalar)
 with st.sidebar:
+    st.markdown("### ◆ DermaAI")
+    if nav.url_path == "akademik":
+        st.caption("Akademik kapsam · Yalnız Trendyol")
+    else:
+        st.radio("Veri", ["gercek", "demo"], key="veri_modu", horizontal=True,
+                 format_func={"gercek": "Gerçek veri", "demo": "Demo veri"}.get,
+                 help="Gerçek: yetkili kaynaklardan gelen ticari veri. Demo: karantinadaki örnek veri; ticari karar için kullanılmaz.")
     st.button("Çıkış yap", on_click=cikis, width="stretch")
     if hata := st.session_state.pop("cikis_hatasi", None):
         st.error(hata)

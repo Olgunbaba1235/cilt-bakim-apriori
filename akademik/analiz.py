@@ -1,61 +1,24 @@
-"""DermaAI • Sabit açık veri kesitinden atomik analiz üretimi."""
+"""Analiz giriş noktası yalnızca izin denetimli Trendyol kesitini kabul eder."""
 from collections import Counter, defaultdict
-from contextlib import closing
-from pathlib import Path
 import json
-import os
 import re
-import sqlite3
-import tempfile
 
-import numpy as np
-import pandas as pd
-from scipy.stats import kruskal
-from sklearn.cluster import KMeans
-from sklearn.ensemble import IsolationForest, RandomForestClassifier
-from sklearn.feature_extraction.text import TfidfVectorizer
-from sklearn.metrics import classification_report, confusion_matrix, silhouette_score
-from sklearn.metrics.pairwise import cosine_similarity
-from sklearn.model_selection import StratifiedGroupKFold
-from threadpoolctl import threadpool_limits
-from dermaai.analytics.formulation import normalize_inci
-from dermaai.ml.apriori import kurallar
-
-ROOT = Path(__file__).resolve().parent
-DB = ROOT / 'merkez.db'
-SHA = 'ba50251d6618bb298ae739a69620e733e047adfd0754caf53997d25120e06982'
-CATS = {
-    'Ağız bakımı': 'tooth|dentifrice|mouthwash|oral care|dental|bain de bouche',
-    'Güneş': 'sunscreen|suncare|sun protection|sun cream|solaire',
-    'Deodorant': 'deodor|antiperspir|déodor',
-    'Saç': 'hair|shampoo|shampoing|cheveu|capillaire',
-    'Yıkanma': 'shower|soap|bath|savon|douche',
-    'Makyaj': 'makeup|make up|lipstick|mascara|foundation|maquillage',
-    'Yüz': 'facial|face|visage|eye cream',
-    'Vücut': 'body|hand cream|foot cream|corps|crème mains',
-}
+from akademik.katalog import snapshot
 
 
-def category(label):
-    label = label.lower().replace('-', ' ')
-    return next((k for k,v in CATS.items() if re.search(r'\b(?:'+v+')', label)), 'Belirsiz')
-
-
-def clean(raw):
-    raw = re.sub(r'(?<=\d),(?=\d+-[a-zA-Z])', '§', raw)
-    parts = re.split(r'[,;•·](?![^()\[\]]*[)\]])|\s*\(and\)\s*', raw.lower())
-    result = []
-    for x in normalize_inci([p.replace('§', ',') for p in parts]):
-        x = re.sub(r'^ingredients?\s*:\s*', '', x.strip(' .*_'))
-        if re.fullmatch(r'(?:aqua|water|eau)(?:[\s()/,-]+(?:aqua|water|eau))*\)?', x):
-            x = 'aqua'
-        if x in ('glycerol','glycérine','glycerine'):
-            x = 'glycerin'
-        if x in ('fragrance','parfum (fragrance)','fragrance (parfum)'):
-            x = 'parfum'
-        if 2 <= len(x) <= 90 and any(c.isalpha() for c in x) and x not in ('none','unknown','n/a','voir photo','non renseigné'):
-            result.append(x)
-    return sorted(set(result))
+def ingredients(raw):
+    if not isinstance(raw, str) or not raw:
+        return []
+    raw = re.sub(r"(?<=\d),(?=\d+-[a-zA-Z])", "§", raw.casefold())
+    parts = re.split(r"[,;•·](?![^()\[\]]*[)\]])", raw)
+    aliases = {"water": "aqua", "water (aqua)": "aqua", "aqua (water)": "aqua",
+               "glycerine": "glycerin", "fragrance": "parfum"}
+    items = set()
+    for part in parts:
+        x = part.strip(" .*_").replace("§", ",")
+        if 2 <= len(x) <= 90 and any(c.isalpha() for c in x):
+            items.add(aliases.get(x, x))
+    return sorted(items) if 3 <= len(items) <= 150 else []
 
 
 def fp_pairs(rows, counts, threshold):
@@ -63,15 +26,14 @@ def fp_pairs(rows, counts, threshold):
     tree = {}
     headers = defaultdict(list)
     for row in rows:
+        parent = None
         node = tree
         for item in sorted((x for x in row if counts[x]>=threshold), key=lambda x:(-counts[x],x)):
             if item not in node:
-                node[item] = [0,{},item,None]
+                node[item] = [0, {}, item, parent]
                 headers[item].append(node[item])
             current = node[item]
             current[0] += 1
-            if node is not tree:
-                current[3] = parent
             parent = current
             node = current[1]
     out = {}
@@ -87,110 +49,122 @@ def fp_pairs(rows, counts, threshold):
     return out
 
 
-def vector(rows, minimum=1):
-    return TfidfVectorizer(analyzer=list,min_df=minimum,dtype=np.float32).fit_transform(rows)
+def analyze():
+    run, rows = snapshot()
+    import numpy as np
+    import pandas as pd
+    from scipy.stats import kruskal, spearmanr
+    from sklearn.cluster import KMeans
+    from sklearn.ensemble import IsolationForest, RandomForestClassifier
+    from sklearn.feature_extraction.text import TfidfVectorizer
+    from sklearn.metrics import classification_report, confusion_matrix, silhouette_score
+    from sklearn.metrics.pairwise import cosine_similarity
+    from sklearn.model_selection import StratifiedGroupKFold
+    from sklearn.preprocessing import StandardScaler
+    from threadpoolctl import threadpool_limits
+    from dermaai.ml.apriori import kurallar
+
+    # Bir ürün için aynı anda birden fazla SKU olduğunda çelişen ölçüyü boş bırak.
+    def unique(values):
+        distinct = values.dropna().unique()
+        return distinct[0] if len(distinct) == 1 else None
+
+    fields = ["marka", "kategori", "fiyat", "indirim_yuzde", "puan", "degerlendirme_sayisi", "icerik"]
+    data = pd.DataFrame(rows)
+    for key in ("marka", "kategori"):
+        data[key] = data[key].astype("string").str.casefold()
+    d = data.groupby("urun_id")[fields].agg(unique).reset_index()
+    for key in ("fiyat", "indirim_yuzde", "puan", "degerlendirme_sayisi"):
+        d[key] = pd.to_numeric(d[key], errors="coerce")
+    d["inci"] = d.icerik.map(ingredients)
+    results = {}
+
+    def add(question, count, **values):
+        results[question] = {"ürün": int(count), **values}
+
+    def medians(key, target):
+        groups = d.dropna(subset=[key, target]).groupby(key)[target]
+        return {str(k): series for k, series in groups if len(series) >= 5}
+
+    by_cat = medians("kategori", "fiyat")
+    if by_cat:
+        test = {}
+        if len(by_cat) >= 2 and pd.concat(by_cat.values()).nunique() > 1:
+            h, p = kruskal(*by_cat.values())
+            test = {"H": float(h), "p": float(p)}
+        add(1, sum(map(len, by_cat.values())), medyan_TL={k:float(v.median()) for k,v in by_cat.items()}, **test)
+    brands = medians("marka", "indirim_yuzde")
+    if brands:
+        add(2, sum(map(len, brands.values())), medyan_yüzde={k:float(v.median()) for k,v in brands.items()})
+    pair = d.loc[d.degerlendirme_sayisi > 0, ["puan","degerlendirme_sayisi"]].dropna()
+    if len(pair) >= 5 and pair.nunique().min() > 1:
+        rho, p = spearmanr(pair.puan, pair.degerlendirme_sayisi)
+        add(3, len(pair), rho=float(rho), p=float(p))
+
+    listed = d[d.inci.map(bool)].reset_index(drop=True)
+    n = len(listed)
+    if n:
+        counts = Counter(i for row in listed.inci for i in row)
+        add(4, n, adet=dict(counts.most_common(25)))
+    if n >= 3:
+        rules = kurallar(listed.inci.explode().rename("kalem").reset_index(), "index",
+                         min_support=0.03, min_confidence=0, max_oncul=1)
+        pairs = fp_pairs(listed.inci, counts, max(3, int(np.ceil(n*0.03))))
+        if pairs != {tuple(sorted((r.oncul, r.sonuc))):r.birlikte for r in rules.itertuples()}:
+            raise ValueError("İkili küme sayımları eşleşmedi.")
+        add(5, n, çift=len(pairs), kurallar=rules.head(20).to_dict("records"))
+
+    numeric = d.loc[d.degerlendirme_sayisi > 0, ["fiyat","puan","degerlendirme_sayisi"]].dropna()
+    with threadpool_limits(limits=1):
+        if len(numeric) >= 10 and len(numeric.drop_duplicates()) >= 3:
+            x = numeric.copy()
+            for col in ("fiyat", "degerlendirme_sayisi"):
+                x[col] = np.log1p(x[col])
+            x = StandardScaler().fit_transform(x)
+            labels = KMeans(n_clusters=3, random_state=42, n_init=10).fit_predict(x)
+            sample = np.random.default_rng(42).choice(len(x), min(2000, len(x)), replace=False)
+            if len(set(labels[sample])) > 1:
+                add(6, len(x), siluet=float(silhouette_score(x[sample], labels[sample])),
+                    kümeler=numeric.assign(küme=labels).groupby("küme").median().to_dict("index"))
+            iso = IsolationForest(random_state=42, contamination=0.01).fit(x)
+            scores = -iso.decision_function(x)
+            add(8, len(x), aday=int((scores > 0).sum()),
+                ürün_kodları=d.loc[numeric.index[scores > 0],"urun_id"].tolist()[:30])
+
+        lab = listed.dropna(subset=["kategori"]).copy()
+        lab["formul"] = lab.inci.map(tuple).factorize()[0]
+        lab = lab[lab.groupby("kategori").formul.transform("nunique") >= 5]
+        if lab.kategori.nunique() >= 2:
+            y = lab.kategori.to_numpy()
+            split = StratifiedGroupKFold(5, shuffle=True, random_state=42)
+            tr, te = next(split.split(lab, y, lab.formul))
+            if set(y[tr]) == set(y[te]) and not set(lab.formul.iloc[tr]) & set(lab.formul.iloc[te]):
+                tf = TfidfVectorizer(analyzer=list, dtype=np.float32)
+                forest = RandomForestClassifier(n_estimators=120, class_weight="balanced", random_state=42, n_jobs=2)
+                forest.fit(tf.fit_transform(lab.inci.iloc[tr]), y[tr])
+                pred = forest.predict(tf.transform(lab.inci.iloc[te]))
+                add(7, len(y), eğitim=len(tr), test=len(te), sınıflar=forest.classes_.tolist(),
+                    metrik=classification_report(y[te], pred, output_dict=True, zero_division=0),
+                    matris=confusion_matrix(y[te], pred, labels=forest.classes_).tolist())
+        if n >= 2:
+            x = TfidfVectorizer(analyzer=list, dtype=np.float32).fit_transform(listed.inci)
+            for _, cluster in listed.groupby("kategori"):
+                if len(cluster) < 2:
+                    continue
+                idx = cluster.index.to_numpy()
+                sims = cosine_similarity(x[idx[:1]], x[idx[1:]])[0]
+                top = np.argsort(-sims)[:6]
+                add(9, len(idx), referans=listed.urun_id.iloc[idx[0]],
+                    eşleşme={listed.urun_id.iloc[idx[j+1]]:float(sims[j]) for j in top if sims[j]>0})
+                break
+    if "icerik" in run["alanlar"] and d.kategori.notna().any():
+        coverage = d.icerik.notna().groupby(d.kategori).mean()
+        add(10, d.kategori.notna().sum(), doluluk=coverage.to_dict())
+    return run["kimlik"], results
 
 
-def alternatives(x,i,labels):
-    scores = cosine_similarity(x[i:i+1],x)[0]
-    return [(int(j),round(float(scores[j]),5)) for j in np.argsort(-scores,kind='stable') if j!=i and labels[j]==labels[i] and scores[j]>0][:6]
-
-
-def test_groups(groups):
-    h,p = kruskal(*(g['adet'] for _,g in groups))
-    return dict(H=float(h),p=float(p),epsilon=max(0,float((h-len(groups)+1)/(sum(len(g) for _,g in groups)-len(groups)))))
-
-
-def analyze(df):
-    d = df[df.adet>=3].reset_index(drop=True)
-    rows = d.inci.tolist()
-    n = len(d)
-    counts = Counter(x for row in rows for x in row)
-    rules = kurallar(d.inci.explode().rename('kalem').reset_index(),'index',min_support=.03,min_confidence=0,max_oncul=1)
-    fp = fp_pairs(rows,counts,int(np.ceil(.03*n)))
-    if fp != {tuple(sorted((r.oncul,r.sonuc))):r.birlikte for r in rules.itertuples()}:
-        raise ValueError('Algoritma sonuçları uyuşmuyor')
-    x = vector(rows)
-    km = KMeans(n_clusters=6,n_init=5,random_state=42).fit(x)
-    sil = silhouette_score(x,km.labels_,sample_size=min(n,2000),random_state=42)
-    common = vector(rows,30)
-    iso = IsolationForest(n_estimators=100,contamination=.01,random_state=42).fit(common)
-    scores = -iso.decision_function(common)
-    vocab = sorted(counts)
-    clusters = {}
-    for j,c in enumerate(km.cluster_centers_):
-        clusters[str(j+1)] = [int(sum(km.labels_==j)),[vocab[i] for i in c.argsort()[-4:][::-1]]]
-    d['Küme'] = km.labels_+1
-    d['Aykırılık'] = scores
-    lab = d[d.sinif!='Belirsiz'].copy()
-    cats = list(lab.groupby('sinif'))
-    profiles = {}
-    for k,g in cats:
-        freq = Counter(i for row in g.inci for i in row)
-        profiles[k] = [len(g),float(g.adet.median()),dict(freq.most_common(10))]
-    groups = lab.inci.map(tuple).factorize()[0]
-    y = lab.sinif.to_numpy()
-    tr,te = next(StratifiedGroupKFold(5,shuffle=True,random_state=42).split(lab,y,groups))
-    assert not set(groups[tr]) & set(groups[te])
-    tf = TfidfVectorizer(analyzer=list,min_df=3,dtype=np.float32)
-    rf = RandomForestClassifier(n_estimators=120,class_weight='balanced_subsample',random_state=42,n_jobs=2)
-    rf.fit(tf.fit_transform(lab.inci.iloc[tr]),y[tr])
-    pred = rf.predict(tf.transform(lab.inci.iloc[te]))
-    brands = [(k,g) for k,g in d.groupby('marka') if k and len(g)>=30]
-    means = np.vstack([np.asarray(x[g.index].mean(axis=0)) for _,g in brands])
-    sim = cosine_similarity(means)
-    pairs = sorted([(float(sim[i,j]),brands[i][0],brands[j][0]) for i,j in zip(*np.triu_indices(len(brands),1))],reverse=True)
-    seed = next(i for i in lab.index if d.adet[i]>=12 and d.sinif[i]=='Saç')
-    result = dict(n=n,freq=dict(counts.most_common(25)),fp=len(fp),sil=float(sil),clusters=clusters,
-                  atypical=int(sum(scores>0)),profiles=profiles,cat_test=test_groups(cats),
-                  brand_test=test_groups(brands),brands=len(brands),bn=sum(len(g) for _,g in brands),
-                  pairs=pairs[:15],train=len(tr),test=len(te),classes=rf.classes_.tolist(),
-                  base=float(np.mean(y[te]==Counter(y[tr]).most_common(1)[0][0])),
-                  metrics=classification_report(y[te],pred,output_dict=True,zero_division=0),
-                  matrix=confusion_matrix(y[te],pred,labels=rf.classes_).tolist(),
-                  seed=int(seed),near=alternatives(x,seed,d.sinif.tolist()),repeated=int(d.inci.map(tuple).duplicated().sum()))
-    df = df.join(d.set_index('barkod')[['Küme','Aykırılık']],on='barkod')
-    return result,df,rules
-
-
-def build(source=ROOT/'ham.db',target=DB):
-    if not source.exists() and target.exists():
-        source = target
-    with closing(sqlite3.connect(source.as_uri()+'?mode=ro',uri=True)) as con:
-        meta = dict(con.execute('select * from meta'))
-        df = pd.read_sql('select barkod,ad,marka,kategori,icerik from urun order by barkod',con).fillna('')
-    if (meta['dosya_sha256'],meta['kaynak'],meta['indirme_tarihi'],len(df),df.barkod.nunique(),sum(df.icerik!='')) != (SHA,'Open Beauty Facts','2026-12-13',53896,53896,23514 if source==target else 23518):
-        raise ValueError('Kesit doğrulanamadı')
-    for col in [] if source==target else ['ad','marka','kategori','icerik']:
-        df[col] = df[col].str.replace(r'(?i)\S*@\S*|https?://\S+|www\.\S+|(?:\+?\d[\s().-]*){10,}', ' ',regex=True).str.strip()
-    df['kaynak'] = meta['kaynak']
-    df['tarih'] = meta['indirme_tarihi']
-    df['sinif'] = df.kategori.map(category)
-    df['marka'] = df.marka.str.casefold().str.replace(r'\s+',' ',regex=True)
-    df['inci'] = df.icerik.map(clean)
-    df['adet'] = df.inci.map(len)
-    with threadpool_limits(1):
-        info,df,rules = analyze(df)
-    df['inci'] = df.inci.map(lambda row:json.dumps(row,ensure_ascii=False))
-    fd,name = tempfile.mkstemp(dir=target.parent)
-    os.close(fd)
+if __name__ == "__main__":
     try:
-        with closing(sqlite3.connect(name)) as con:
-            con.execute('create table meta(anahtar text primary key,deger text)')
-            con.executemany('insert into meta values(?,?)',meta.items())
-            df.to_sql('urun',con,index=False)
-            rules.to_sql('kurallar',con,index=False)
-            con.execute('create unique index kod on urun(barkod)')
-            con.execute('create table sonuc(json text)')
-            con.execute('insert into sonuc values(?)',(json.dumps(info,allow_nan=False),))
-            con.commit()
-            if con.execute('pragma integrity_check').fetchone()!=('ok',):
-                raise ValueError('SQLite bütünlüğü')
-        os.replace(name,target)
-    finally:
-        Path(name).unlink(missing_ok=True)
-    print(info['n'],info['metrics']['accuracy'],info['sil'],info['fp'])
-
-
-if __name__ == '__main__':
-    build()
+        print(json.dumps(analyze(), ensure_ascii=False, allow_nan=False))
+    except (PermissionError, FileNotFoundError, ValueError) as error:
+        raise SystemExit(f"Analiz durdu. {error}") from None

@@ -1,58 +1,61 @@
-const {chromium}=require(require.resolve('playwright-core',{paths:[__dirname,__dirname+'/../frontend']}));
-const {spawn}=require('node:child_process');
-const assert=require('node:assert');
-(async()=>{
-const port=18746;
-const app=spawn(process.env.PYTHON||'.venv/Scripts/python.exe',['-m','streamlit','run','akademik/merkez.py','--server.address=127.0.0.1','--server.port='+port,'--server.headless=true','--browser.gatherUsageStats=false'],{stdio:'inherit',windowsHide:true});
-let browser;
-try{
-browser=await chromium.launch({headless:true});
-const p=await browser.newPage({viewport:{width:1400,height:950}});
-p.setDefaultTimeout(60000);
-const errors=[];
-p.on('pageerror',e=>errors.push(e.message));
-for(let i=0;i<60;i++){
-try{await p.goto('http://127.0.0.1:'+port);break}catch{await p.waitForTimeout(1000)}
-}
-const labels=p.locator('[data-testid=stSidebar] [role=radiogroup] label');
-await labels.first().waitFor();
-assert.equal(await labels.count(),10);
-async function check(){
-await p.waitForTimeout(550);
-if(await p.locator('[data-testid=stException]').count())throw Error(await p.locator('[data-testid=stException]').first().innerText());
-assert.deepEqual(errors,[]);
-}
-for(let i=0;i<10;i++){
-const title=(await labels.nth(i).innerText()).trim();
-await labels.nth(i).click();
-await p.getByRole('heading',{name:title,exact:true}).waitFor();
-await check();
-if(i===0){
-await p.getByRole('textbox').first().fill('balea');
-await p.keyboard.press('Enter');
-await check();
-}
-if(i===3){
-for(let j=1;j<10;j++){
-await p.locator('[data-testid=stSelectbox]').first().click();
-const opt=p.getByRole('option').nth(j);
-const q=(await opt.innerText()).replace(/^\d+\.\s*/,'').trim();
-await opt.click();
-await p.getByRole('heading',{name:q,exact:true}).waitFor();
-await check();
-console.log('Q',j+1);
-}
-}
-if(i>=2){await p.locator('canvas, [data-testid*=ECharts] svg').first().waitFor();await check()}
-if(i===8)await p.getByText('Aynı kategorideki en yakın ürünler',{exact:true}).waitFor();
-if(i===9){
-const download=p.waitForEvent('download');
-await p.getByText('Rapor.pdf',{exact:true}).click();
-assert.equal((await download).suggestedFilename(),'Rapor.pdf');
-console.log('PDF OK');
-}
-console.log('OK',title);
-}
-await p.close();
-}finally{if(browser)await browser.close();app.kill()}
-})().catch(e=>{console.error(e);process.exitCode=1})
+// Yalnız engelli durumda, sentetik katalog veya yetki ayarı olmadan.
+const { chromium } = require(require.resolve('playwright-core', {paths: [__dirname + '/../frontend']}));
+const { spawn } = require('node:child_process');
+const assert = require('node:assert/strict');
+
+(async () => {
+  const port = 18746;
+  const app = spawn('.venv/Scripts/python.exe', ['-B', '-m', 'streamlit', 'run', 'akademik/merkez.py',
+    '--server.address=127.0.0.1', '--server.port=' + port, '--server.headless=true', '--browser.gatherUsageStats=false'],
+    {stdio: 'inherit', windowsHide: true});
+  let browser;
+  try {
+    browser = await chromium.launch({headless: true});
+    const p = await browser.newPage({ viewport: {width: 1400, height: 980} });
+    p.setDefaultTimeout(45000);
+    const errors = [];
+    p.on('pageerror', err => errors.push(err.message));
+    p.on('request', req => { if (/trendyol\.com/.test(req.url())) errors.push('Beklenmeyen ağ isteği'); });
+    for (let i = 0; i < 45; i++) {
+      try { await p.goto('http://127.0.0.1:' + port); break; }
+      catch { await p.waitForTimeout(1000); }
+    }
+    const labels = p.locator('[role=radiogroup] label');
+    await labels.first().waitFor();
+    const states = ['Tarama durdu.', 'Gösterilecek doğrulanmış', 'Alan doluluk oranları',
+      'Henüz sayısal bulgu yok', 'Veri kullanım sınırları'];
+    assert.equal(await labels.count(), states.length);
+    for (const [i, state] of states.entries()) {
+      await labels.nth(i).click();
+      await p.getByText(state, {exact: false}).first().waitFor();
+      assert.equal(await p.locator('[data-testid=stException], [data-testid=stDownloadButton]').count(), 0);
+      assert.doesNotMatch(await p.locator('body').innerText(), /Open Beauty Facts|53\.896|21\.068/);
+      if (i === 0) {
+        await p.locator('[data-testid=stMetricValue]').nth(3).waitFor();
+        assert.equal(await p.locator('[data-testid=stMetricValue]').count(), 4);
+        for (const el of await p.locator('[data-testid=stMetricValue]').all()) assert.equal(await el.innerText(), '0');
+      }
+      if (i === 3) {
+        const questions = p.locator('[data-testid=stExpander]');
+        await questions.nth(9).waitFor();
+        assert.equal(await questions.count(), 10);
+        for (let j = 0; j < 10; j++) {
+          const q = questions.nth(j);
+          if (j > 0) await q.locator('summary').click();
+          await q.locator('[data-testid=stCaptionContainer]').first().waitFor();
+          assert.match(await q.locator('summary').innerText(), new RegExp('(^|\\s)' + (j + 1) + '\\.'));
+        }
+        console.log('10 soru açıldı');
+      }
+      console.log('OK', await labels.nth(i).innerText());
+    }
+    await p.getByRole('button', {name:'Durumu yenile'}).click();
+    await p.waitForTimeout(800);
+    assert.deepEqual(errors, []);
+    await p.goto('about:blank');
+    await p.waitForTimeout(1000);
+  } finally {
+    if (browser) await browser.close();
+    app.kill();
+  }
+})().catch(e => { console.error(e); process.exitCode = 1; });

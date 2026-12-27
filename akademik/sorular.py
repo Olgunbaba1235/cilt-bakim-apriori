@@ -1,0 +1,23 @@
+"""Araştırma tasarımı canlı turdan bağımsızdır. Sayısal sonuçlar yalnız turdan gelir."""
+QUESTIONS = [
+    ("Fiyatlar kategoriye göre nasıl değişiyor?", "Kategori bazında medyan ve Kruskal–Wallis",
+     "TRY cinsinden geçerli tek fiyatı bulunan ürünler. Ambalaj miktarı ve ürün gamı etkili olabilir."),
+    ("İndirim oranları hangi markalarda daha yüksek?", "Marka bazında medyan indirim",
+     "Aynı sayfadaki önceki ve güncel fiyatı karşılaştırılabilen ürünler. Eski fiyat geçmiş satış kanıtı değildir."),
+    ("Değerlendirme sayısı ile puan arasında ilişki var mı?", "Spearman sıra korelasyonu",
+     "Puanı ve pozitif ratingCount değeri olan ürünler. Yorum sayısı veya satış adedi yerine kullanılamaz."),
+    ("Beyan edilen içeriklerde en sık hangi bileşenler görülüyor?", "Ürün bazında sıklık",
+     "Açık içerik listesi gerekir. Pazarlama metninden içerik tahmin edilmez."),
+    ("Hangi bileşen çiftleri birlikte görülüyor?", "Apriori ve FP-Growth",
+     "Yönlü kurallar için destek, güven ve lift. Ürün formülü alışveriş sepeti anlamına gelmez."),
+    ("Fiyat, puan ve değerlendirme sayısı hangi grupları oluşturuyor?", "K-Means ve siluet",
+     "Ortak üç alanı bulunan ürünler. Düşük siluet zayıf ayrışma anlamına gelir."),
+    ("İçeriklerden Trendyol kategorisi tahmin edilebilir mi?", "TF-IDF ve Random Forest",
+     "Özdeş formüller aynı bölümde kalır. Eğitimde öğrenilen sözlük dışında ürün adı veya marka kullanılmaz."),
+    ("Hangi ürünler fiyat ve değerlendirme profilinde aykırı?", "Isolation Forest",
+     "Aykırılık inceleme önceliğidir. Hata veya sahtecilik kanıtı değildir."),
+    ("Aynı kategoride hangi ürünlerin içerikleri benziyor?", "TF-IDF ve kosinüs benzerliği",
+     "Aynı ürünün varyantları karşılaştırılmaz. Doz ve etki bilinmiyor."),
+    ("Hangi kategorilerde içerik beyanı daha eksiksiz?", "Kategoriye göre alan doluluk oranı",
+     "Yalnız izin kapsamındaki alanlar ölçülür. Sayfa yapısındaki değişiklikler eksikliği artırabilir."),
+]

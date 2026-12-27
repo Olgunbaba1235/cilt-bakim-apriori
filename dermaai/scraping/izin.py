@@ -3,8 +3,7 @@
   2. `DERMAAI_SCRAPE_<KOD>_ETKIN=true` (kaynak anahtarı),
   3. `DERMAAI_SCRAPE_<KOD>_IZIN_REFERANSI=<yazılı izin / sözleşme referansı>` (boş olamaz; içeriği repoya yazılmaz),
   4. istek anında robots.txt okunabilir ve URL'ye izin veriyor (`motor.py`).
-Aşağıdaki denetim notları 11 Aralık 2026'da `robots.txt` isteğiyle elde edilen GERÇEK bulgulardır; kullanım koşulları metni
-makine tarafından doğrulanamadığından yazılı izin yoksa kaynak kapalı kalır."""
+Trendyol koşulları ve robots.txt 27 Aralık 2026 tarihinde incelendi. Metin doğrulaması erişim yetkisi vermez."""
 from __future__ import annotations
 
 import os
@@ -13,8 +12,8 @@ from dataclasses import dataclass, field
 from .. import governance
 
 DENETIM = {
-    "trendyol": {"robots": "Erişilebilir (HTTP 200). Kategori sayfaları izinli; `sst`, `q`, `pr` vb. sorgu parametreleri yasak.",
-                 "kosullar": "Yazılı toplama izni YOK (BLOCKERS B-MI). Doğrudan toplama kapalı."},
+    "trendyol": {"robots": "27.12.2026 • /sr, /pd/, /listing/ ile q, sst ve pr filtreleri kısıtlı. Her URL tur sırasında ayrıca sınanır.",
+                 "kosullar": "Alıcı üyelik sözleşmesi otomatik tarama için önceden yazılı izin arıyor."},
     "amazon_tr": {"robots": "Erişilebilir (HTTP 200). `Scrapy` kullanıcı ajanı ve birçok yapay zekâ botu tümden yasak; `/gp/offer-listing` kapalı.",
                   "kosullar": "Yazılı izin YOK. Amazon koşulları otomatik veri çıkarmayı kısıtlar; metin bu oturumda makineyle doğrulanamadı."},
     "hepsiburada": {"robots": "OKUNAMADI: `robots.txt` isteği bot doğrulama sayfasıyla (HTTP 403, \"Güvenlik\") karşılandı; aşılmadı.",

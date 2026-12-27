@@ -196,3 +196,7 @@ Kanıt: tam pytest 383 geçti, 4 atlandı (sentetik; gerçek veri yok).
 
 
 - [x] 27.12.2026 Akademik OBF merkezi, yeniden üretim, rapor ve paket doğrulandı. Kanıt akademik/TESTLER.md.
+
+
+- [x] 27.12.2026 • Trendyol motoru ve izin denetimi. Önceki akademik kaynağı izole etme ve engelli durum testleri tamamlandı.
+- [ ] DSM yazılı kapsamı doğrulanırsa izinli tarama, veri doğrulama, analiz ve sonuçlar. Doğrulama öncesi teslim üretimi yok.

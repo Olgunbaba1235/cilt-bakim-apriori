@@ -502,3 +502,8 @@ Oturum 13 MI turu: MI2–MI8 uygulandı (bkz. TASK_QUEUE "MI güncelleme"). Yeni
 ## 27.12.2026 • Akademik teslim
 
 codex/dermaai-akademik-final dalında 0fdd6ef tabanından ayrı OBF araştırma merkezi açıldı. Kaynak depoda python -m akademik.aktar, belge ortamında python -m akademik.belge ve python -m akademik.paketle kullanılır. DERMAAI_ODEV_FINAL klasörü ve ZIP yerelde üretilir. Ana DB, main ve karantina değişmedi. 53.896 katalog, 23.518 beyan, 21.068 analiz, 7.749 etiketli. 67 test geçti, Playwright 10 ekran ile PDF indirmesini doğruladı. Sınırlamalar ve Windows kapanış uyarısı akademik/TESTLER.md içinde. Satıcı kimliği ve dağıtım hakkı doğrulanamadığı için Trendyol canlı veri kullanılmadı.
+
+
+## 27.12.2026 • Kapsam değişikliği, yalnız Trendyol
+
+Önceki teslim bu ödev için geçerli değil. Aktif giriş akademik/BASLAT.bat. Önceki kaynaklar akademik/onceki_kapsam altında pasif. Eski DB ve ZIP dosyaları korunuyor. Motor 5bdf486 salt okunur incelendi. Kaynak ve izin kontrolleri, ayrı SQLite, tarama ilerlemesi ve on soru kodlandı. Yazılı izin doğrulanamadı. Canlı komut kod 2 ile ilk istek öncesi durdu. Toplanan ve analiz edilen ürün 0. Yeni PDF, sunum ve paket yok. Sekiz koruma testi ile Playwright üzerinde beş bölüm ve on soru geçti. Gerçek ürün ayrıştırma, dolu DB ve model sonuçları doğrulanmadı. Ayrıntılar akademik/TARAMA_NOTU.md içinde.

@@ -17,7 +17,7 @@ ESKI = KOK / "data" / "legacy" / "2026-12-04T20-10_trendyol_sst_bestseller.jsonl
 FIKSTUR = Path(__file__).parent / "fixtures"
 
 # Canlı toplama için yönetişim beyanları (yalnız TEST): güncel koşul onayı ve sentetik iznin kapsadığı alanlar.
-YONETISIM = {"DERMAAI_KAYNAK_TRENDYOL_WEB_SURUM": "2026-12-13",
+YONETISIM = {"DERMAAI_KAYNAK_TRENDYOL_WEB_SURUM": "2026-12-27",
              "DERMAAI_KAYNAK_TRENDYOL_WEB_ALANLAR": "urun_adi,marka,kategori,barkod,varyant,baglanti,fiyat,puan,degerlendirme_sayisi,ozellikler,icerik,satici,stok,gorsel,yorum_ozeti"}
 
 os.environ.setdefault("RATE_LIMIT_ENABLED", "false")  # hız sınırı kendi testinde açılır
