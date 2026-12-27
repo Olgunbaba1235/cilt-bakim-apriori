@@ -68,7 +68,13 @@ def cikis():
         st.session_state.clear()
 
 
+def akademik_merkez():
+    from akademik.merkez import render
+    render()
+
+
 sayfalar = [
+    st.Page(akademik_merkez, title='Akademik Araştırma Merkezi', icon=':material/science:', url_path='akademik'),
     st.Page(pazar.pazar_ozeti, title="Pazar özeti", icon=":material/insights:", url_path="pazar", default=True),
     st.Page(pazar.rakip_analizi, title="Rakip analizi", icon=":material/groups:", url_path="rakip"),
     st.Page(takip.urun_fiyat_takibi, title="Ürün ve fiyat takibi", icon=":material/sell:", url_path="takip"),

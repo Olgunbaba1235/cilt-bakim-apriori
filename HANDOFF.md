@@ -497,3 +497,8 @@ Oturum 13 MI turu: MI2–MI8 uygulandı (bkz. TASK_QUEUE "MI güncelleme"). Yeni
   - Çevrimdışı CLI dumanı (`scrape-discover trendyol tests/fixtures/scraping/trendyol_kategori.html`): **geçti**.
   - Yerel pilot ortamı: `127.0.0.1:18020` (`pilot_env serve`) + `127.0.0.1:5173` (Vite gerçek mod) çalışır durumda, MaviAPI ve canlı scraper KAPALI.
 - **Açık kalan engeller:** Canlı Trendyol veri toplama ve MaviAPI için yazılı izin (BLOCKERS `B-MI`, `B-MI2`, `B-SCRAPE`), ana DB göçleri `0010–0014` kullanıcı onayı (`B14`), pilot Trendyol mağazasında onaylı ürün + ilk sipariş (`B-TY3`).
+
+
+## 27.12.2026 • Akademik teslim
+
+codex/dermaai-akademik-final dalında 0fdd6ef tabanından ayrı OBF araştırma merkezi açıldı. Kaynak depoda python -m akademik.aktar, belge ortamında python -m akademik.belge ve python -m akademik.paketle kullanılır. DERMAAI_ODEV_FINAL klasörü ve ZIP yerelde üretilir. Ana DB, main ve karantina değişmedi. 53.896 katalog, 23.518 beyan, 21.068 analiz, 7.749 etiketli. 67 test geçti, Playwright 10 ekran ile PDF indirmesini doğruladı. Sınırlamalar ve Windows kapanış uyarısı akademik/TESTLER.md içinde. Satıcı kimliği ve dağıtım hakkı doğrulanamadığı için Trendyol canlı veri kullanılmadı.

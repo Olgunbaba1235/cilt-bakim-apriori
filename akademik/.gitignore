@@ -1,0 +1,8 @@
+*.db
+*.tmp
+*.log
+pytest_tmp/
+testlog.txt
+belgeler/
+__pycache__/
+pytest_tmp*/

@@ -6,3 +6,6 @@ arsiv export-ignore
 arsiv/** export-ignore
 # VPS betikleri Linux satır sonu ister.
 deploy/vps/** text eol=lf
+
+
+akademik/*.bat text eol=crlf

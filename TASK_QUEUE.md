@@ -193,3 +193,6 @@ Kanıt: tam pytest 383 geçti, 4 atlandı (sentetik; gerçek veri yok).
 - P4 ✔ PostgreSQL: `check_native_postgres` geçti (şema 0015; 0015→0013 geri alma ve yeniden yükleme gerçek PG'de; API `market_scrape_runs`'a yazamaz, worker yazar; RLS/soğuk geri yükleme 1182 dosya; 100 bin ürün p95 2,3 ms). Sınır: PG üzerinde toplayıcı yazma yolu (`pt.kaydet`) bu betikte çalıştırılmadı.
 - P5 ✔ Tarayıcı: `frontend/scripts/check-market-journey.mjs` (sentetik veri; giriş → özet → kategori + ısı haritası → katalog → ürün detayı → ML → danışman → kontrol merkezi; 1440 ve 390 px, axe, konsol hatası yok) ve `check-market-intel.mjs` geçti. Sınır: sentetik veride regresyon için uygun ürün yok → korelasyon tablosu tarayıcıda görülmedi (yalnız yetersiz-veri mesajı); karşılaştırma ve fiyat geçmişi grafiği bu betikte gezilmedi (`check-market-intel`/`check-quality-demo` kapsar).
 - Sıradaki: R4 (ürün bazlı fiyat geçmişi bildirimi), R10, R7, R8; ürün görseli/açıklaması için şema kararı; MP5 React platform karşılaştırma sayfası; MP6 ML bağlama.
+
+
+- [x] 27.12.2026 Akademik OBF merkezi, yeniden üretim, rapor ve paket doğrulandı. Kanıt akademik/TESTLER.md.

@@ -89,3 +89,6 @@ Bu işler yerelde güvenle tamamlanamaz; tamamlandı sayılmaz. Her satır: ne g
 - **B-V3-3 Türkiye kapsamı:** Open Beauty Facts'te `869` barkodlu 414 ürün. Türkiye içerik verisi için üretici/distribütör lisansı gerekir.
 - **B-V3-4 Eski 864 ürün:** Üretim Docker imajlarından (`dermaai-app:local`, `dermaai-motor-app:local`, `dermaai-motor-react:local`, `dermaai-web:*`) ve sürüm paketinden (`dist/dermaai-*.tar.gz`) **çıkarıldı ve doğrulandı**. Yalnız yerel depoda (`data/legacy/`) karantinada ve Git geçmişinde duruyor; geçmişten silme kullanıcı kararı gerektirir.
 - **B-V3-5** ODbL ve saklama soruları için hukuk görüşü (`docs/KAYNAK_ARASTIRMASI.md`).
+
+
+- 27.12.2026 Akademik kesit yalnız OBF. Trendyol canlı V2 ve Buybox için yetkili mağaza kimliği, genel tarama ve yeniden dağıtım için ayrıca izin doğrulanamadı.
