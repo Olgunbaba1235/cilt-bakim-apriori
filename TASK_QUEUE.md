@@ -200,3 +200,8 @@ Kanıt: tam pytest 383 geçti, 4 atlandı (sentetik; gerçek veri yok).
 
 - [x] 27.12.2026 • Trendyol motoru ve izin denetimi. Önceki akademik kaynağı izole etme ve engelli durum testleri tamamlandı.
 - [ ] DSM yazılı kapsamı doğrulanırsa izinli tarama, veri doğrulama, analiz ve sonuçlar. Doğrulama öncesi teslim üretimi yok.
+
+## 28.12.2026 • Trendyol ödevi
+- [x] Ayrı odev uygulaması, 864 kayıt, beş ekran, ikili Apriori, raporlar ve teslim belgeleri.
+- [x] Chromium sayfa ve filtre denemeleri, indirme ve içerik kontrolleri.
+- [ ] İki eski demo dosyası ve yetkili canlı kaynak sağlandığında uyumluluğu doğrula.

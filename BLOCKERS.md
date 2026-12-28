@@ -95,3 +95,6 @@ Bu işler yerelde güvenle tamamlanamaz; tamamlandı sayılmaz. Her satır: ne g
 
 
 - 27.12.2026 • Önceki akademik kapsam kaldırıldı. Trendyol otomatik tarama, akademik kullanım ve saklama izni bulunamadı. MaviAPI yanıtı geldi, şartlar §7 kapsamında kaynak hakkı vermiyor. İzin belgesi ve kapsam olmadan toplama, analiz ve yeni teslim kapalı. Bkz. akademik/TARAMA_NOTU.md.
+
+## 28.12.2026 • Trendyol ödevi
+DermaAI-Trendyol-Demo.html ve DermaAI-Demo-Kur.cmd kullanıcı dizininde ve erişilen Git geçmişinde bulunamadı. Bu iki dosyanın uyumluluğu doğrulanamadı. Yetkili canlı kaynak sağlanmadı. İzinli JSONL aktarımı ve yerel arşiv kullanılabilir. Tek tarihten fiyat değişimi veya yükselen ürün hesaplanamaz.
